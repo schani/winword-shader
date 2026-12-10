@@ -94,9 +94,9 @@ hr { border: 0; border-top: 1px solid #000; margin: 10px 0; }
 
 /* desktop icons and pixel art */
 .dicon { position: absolute; width: 76px; text-align: center; }
-.dicon > i { display: block; height: 32px; }
+.dicon > i { display: flex; justify-content: center; height: 32px; }
 .dicon > span { display: inline-block; margin-top: 3px; background: #fff; padding: 1px 2px 0; }
-.dicon.sel > span { background: var(--navy); color: #fff; }
+.dicon.on > span { background: var(--navy); color: #fff; }
 [data-i] { display: inline-block; line-height: 0; vertical-align: middle; }
 [data-i] svg { display: block; }
 .desk-h { position: absolute; color: #fff; text-shadow: 2px 2px 0 #000; }
@@ -190,9 +190,8 @@ hr { border: 0; border-top: 1px solid #000; margin: 10px 0; }
       </div>
     </div>
   </div>
-  <a class="dicon sel reveal" style="left:20px;top:384px" href="../index.html"><i data-i="word"></i><span>WinWord GPU</span></a>
-  <a class="dicon reveal" style="left:100px;top:384px" href="https://github.com/schani/winword-shader"><i data-i="folder"></i><span>GitHub</span></a>
-  <div class="dicon reveal" style="left:180px;top:384px"><i data-i="printer"></i><span>README.PDF</span></div>
+  <a class="dicon on reveal" style="left:20px;top:384px" href="../index.html"><i data-i="word"></i><span>WinWord GPU</span></a>
+  <a class="dicon reveal" style="left:100px;top:384px" href="https://github.com/schani/winword-shader"><i data-i="gh"></i><span>GitHub</span></a>
 </section>
 
 <!-- 2 WHAT IS THIS -->
@@ -755,6 +754,7 @@ var ICONS = {
   arr: ['.....k...','.....kk..','kkkkkkkk.','kkkkkkkkk','kkkkkkkk.','.....kk..','.....k...'],
   spc: ['k.....k','kkkkkkk'],
   pil: ['.kkkkk','kkkk.k','kkkk.k','.kkk.k','...k.k','...k.k','...k.k','...k.k'],
+  gh: ['.....kkkkkk.....','...kkkkkkkkkk...','..kkwkkkkkkwkk..','.kkkwwkkkkwwkkk.','.kkkwwwwwwwwkkk.','kkkwwwwwwwwwwkkk','kkkwwwwwwwwwwkkk','kkkwwwwwwwwwwkkk','kkkwwwwwwwwwwkkk','kkkkwwwwwwwwkkkk','.kwkkkwwwwkkkkk.','.kkwwwwwwwkkkkk.','..kkkkwwwwkkkk..','...kkkwwwwkkk...','.....kwwwwk.....','................'],
   folder: ['................','................','..kkkkk.........','.kyyyyyk........','.kyyyyyykkkkkkk.','.kyyyyyyyyyyyyk.','.kyyyyyyyyyyyyk.','.kyyyyyyyyyyyyk.','.kyyyyyyyyyyyyk.','.kyyyyyyyyyyyyk.','.kyyyyyyyyyyyyk.','.kyyyyyyyyyyyyk.','.kkkkkkkkkkkkkk.','................','................','................'],
   drive: ['................','................','................','................','.kkkkkkkkkkkkkk.','.kggggggggggggk.','.kgkkkkkkkkkkgk.','.kggggggggggggk.','.kgggggggggggtk.','.kkkkkkkkkkkkkk.','................','................','................','................','................','................']
 };
@@ -792,7 +792,7 @@ class SlideEngine {
     this.bar = document.createElement('div'); this.bar.className = 'deck-progress'; document.body.appendChild(this.bar);
     this.counter = document.createElement('div'); this.counter.className = 'deck-counter'; document.body.appendChild(this.counter);
     var hints = document.createElement('div'); hints.className = 'deck-hints';
-    hints.textContent = 'Arrow keys / Space / scroll to navigate'; document.body.appendChild(hints); this.hints = hints;
+    hints.textContent = 'Click / arrow keys / scroll to navigate'; document.body.appendChild(hints); this.hints = hints;
     this.hintTimer = setTimeout(function () { hints.classList.add('faded'); }, 4000);
   }
   bindEvents() {
@@ -820,6 +820,10 @@ class SlideEngine {
       var dx = tx - e.changedTouches[0].clientX, dy = ty - e.changedTouches[0].clientY;
       var d = Math.abs(dx) > Math.abs(dy) ? dx : dy;
       if (Math.abs(d) > 50) { d > 0 ? self.next() : self.prev(); }
+    });
+    document.addEventListener('click', function (e) {
+      if (e.button !== 0 || e.target.closest('a')) return;
+      self.next(); self.fadeHints();
     });
     window.addEventListener('hashchange', function () {
       var h = parseInt(location.hash.slice(1), 10);
