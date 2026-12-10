@@ -26,8 +26,25 @@ const INPUT_FRAME_BYTES = 32 + MAX_EVENTS * 32; // 544 bytes
 
 const canvas = document.getElementById('gpu');
 const errEl = document.getElementById('err');
+const bootEl = document.getElementById('boot');
+
+// Loading dialog: 8 fetches + 6 shader modules + 7 pipelines
+const BOOT_STEPS = 21;
+let bootDone = 0;
+function bootStatus(msg) {
+  document.getElementById('boot-msg').textContent = msg;
+}
+function bootStep(promise) {
+  return promise.then(v => {
+    const pct = Math.round(++bootDone * 100 / BOOT_STEPS) + '%';
+    document.getElementById('boot-bar').style.width = pct;
+    document.getElementById('boot-pct').textContent = pct;
+    return v;
+  });
+}
 
 function showError(msg) {
+  bootEl.remove();
   errEl.style.display = 'block';
   errEl.textContent = msg;
   console.error(msg);
@@ -118,25 +135,27 @@ async function boot() {
   window.addEventListener('resize', resize);
 
   // Load pure WGSL shader modules
+  bootStatus('Loading shaders...');
   const [commonSrc, fontsSrc, fontsInitSrc, initSrc, updateSrc, layoutSrc, pdfExportSrc, renderSrc] =
     await Promise.all([
-      loadText('./shaders/common.wgsl'),
-      loadText('./shaders/fonts.wgsl'),
-      loadText('./shaders/fonts_init.wgsl'),
-      loadText('./shaders/init.wgsl'),
-      loadText('./shaders/update.wgsl'),
-      loadText('./shaders/layout.wgsl'),
-      loadText('./shaders/pdf_export.wgsl'),
-      loadText('./shaders/render.wgsl'),
+      bootStep(loadText('./shaders/common.wgsl')),
+      bootStep(loadText('./shaders/fonts.wgsl')),
+      bootStep(loadText('./shaders/fonts_init.wgsl')),
+      bootStep(loadText('./shaders/init.wgsl')),
+      bootStep(loadText('./shaders/update.wgsl')),
+      bootStep(loadText('./shaders/layout.wgsl')),
+      bootStep(loadText('./shaders/pdf_export.wgsl')),
+      bootStep(loadText('./shaders/render.wgsl')),
     ]);
 
+  bootStatus('Compiling shaders...');
   const [fontsInitMod, initMod, updateMod, layoutMod, pdfExportMod, renderMod] = await Promise.all([
-    createCheckedShader(device, 'fonts_init', commonSrc + '\n' + fontsInitSrc),
-    createCheckedShader(device, 'init',       commonSrc + '\n' + initSrc),
-    createCheckedShader(device, 'update',     commonSrc + '\n' + updateSrc),
-    createCheckedShader(device, 'layout',     commonSrc + '\n' + fontsSrc + '\n' + layoutSrc),
-    createCheckedShader(device, 'pdf_export', commonSrc + '\n' + pdfExportSrc),
-    createCheckedShader(device, 'render',     commonSrc + '\n' + fontsSrc + '\n' + renderSrc),
+    bootStep(createCheckedShader(device, 'fonts_init', commonSrc + '\n' + fontsInitSrc)),
+    bootStep(createCheckedShader(device, 'init',       commonSrc + '\n' + initSrc)),
+    bootStep(createCheckedShader(device, 'update',     commonSrc + '\n' + updateSrc)),
+    bootStep(createCheckedShader(device, 'layout',     commonSrc + '\n' + fontsSrc + '\n' + layoutSrc)),
+    bootStep(createCheckedShader(device, 'pdf_export', commonSrc + '\n' + pdfExportSrc)),
+    bootStep(createCheckedShader(device, 'render',     commonSrc + '\n' + fontsSrc + '\n' + renderSrc)),
   ]);
 
   // Allocate zero-initialized GPU buffers (zero data uploaded from CPU!)
@@ -154,36 +173,37 @@ async function boot() {
   const pdfDataReadBuf = device.createBuffer({ size: PDF_BUF_BYTES,                    usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
 
   // Pipelines
-  const initFontsLoadPipe = device.createComputePipeline({
+  bootStatus('Building pipelines...');
+  const initFontsLoadPipe = await bootStep(device.createComputePipelineAsync({
     layout: 'auto',
     compute: { module: fontsInitMod, entryPoint: 'init_fonts_load' },
-  });
-  const initFontsPipe = device.createComputePipeline({
+  }));
+  const initFontsPipe = await bootStep(device.createComputePipelineAsync({
     layout: 'auto',
     compute: { module: fontsInitMod, entryPoint: 'init_fonts_main' },
-  });
-  const initPipe = device.createComputePipeline({
+  }));
+  const initPipe = await bootStep(device.createComputePipelineAsync({
     layout: 'auto',
     compute: { module: initMod, entryPoint: 'init_main' },
-  });
-  const updatePipe = device.createComputePipeline({
+  }));
+  const updatePipe = await bootStep(device.createComputePipelineAsync({
     layout: 'auto',
     compute: { module: updateMod, entryPoint: 'update_main' },
-  });
-  const layoutPipe = device.createComputePipeline({
+  }));
+  const layoutPipe = await bootStep(device.createComputePipelineAsync({
     layout: 'auto',
     compute: { module: layoutMod, entryPoint: 'layout_main' },
-  });
-  const pdfExportPipe = device.createComputePipeline({
+  }));
+  const pdfExportPipe = await bootStep(device.createComputePipelineAsync({
     layout: 'auto',
     compute: { module: pdfExportMod, entryPoint: 'pdf_export_main' },
-  });
-  const renderPipe = device.createRenderPipeline({
+  }));
+  const renderPipe = await bootStep(device.createRenderPipelineAsync({
     layout: 'auto',
     vertex: { module: renderMod, entryPoint: 'vs_main' },
     fragment: { module: renderMod, entryPoint: 'fs_main', targets: [{ format }] },
     primitive: { topology: 'triangle-list' },
-  });
+  }));
 
   // Bind groups
   const initFontsLoadBG = device.createBindGroup({
@@ -522,6 +542,7 @@ async function boot() {
 
     if (!bootedFrame) {
       bootedFrame = true;
+      bootEl.remove();
       window.__winwordReady = true;
       window.dispatchEvent(new Event('winword-ready'));
     }

@@ -14,6 +14,7 @@
   <meta property="og:image:height" content="630" />
   <meta property="og:image:alt" content="A giant pixelated W with one pixel labelled fs_main(x, y), next to the text: Word 1.0, one pixel at a time." />
   <meta name="twitter:card" content="summary_large_image" />
+  <link rel="stylesheet" href="slides/fonts.css" />
   <style>
     html, body {
       margin: 0;
@@ -45,10 +46,39 @@
       white-space: pre-wrap;
       overflow: auto;
     }
+    #boot {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #008080;
+      font: 14px/16px 'Helv 8', sans-serif;
+      cursor: wait;
+    }
+    #boot .w { width: 340px; background: #c0c0c0; border: 1px solid #000; padding: 3px; }
+    #boot .tb { height: 20px; background: #000080; color: #fff; font-weight: bold; line-height: 18px; text-align: center; border: 1px solid #000; }
+    #boot .c { display: grid; grid-template-columns: 32px 1fr; gap: 14px; padding: 14px; border: 1px solid #000; border-top: 0; }
+    #boot svg { display: block; shape-rendering: crispEdges; }
+    #boot .gauge { position: relative; height: 22px; margin-top: 10px; border: 1px solid #000; background: #fff; overflow: hidden; }
+    #boot .gauge b { position: absolute; inset: 0 auto 0 0; width: 0; background: #000080; }
+    #boot .gauge span { position: absolute; inset: 0; text-align: center; line-height: 21px; color: #fff; mix-blend-mode: difference; }
   </style>
 </head>
 <body>
   <canvas id="gpu" tabindex="0"></canvas>
+  <div id="boot">
+    <div class="w">
+      <div class="tb">Microsoft Word</div>
+      <div class="c">
+        <svg width="32" height="32" viewBox="0 0 16 16"><path d="M3 1h10v2h-1v2l-3 3 3 3v2h1v2H3v-2h1v-2l3-3-3-3V3H3z" fill="#000"/><path d="M5 3h6v2L8 7.5 5 5zM5 11l3-2.5 3 2.5v2H5z" fill="#fff"/><path d="M6 5h4L8 7zM5 12h6v1H5zM7.5 9h1v3h-1z" fill="#808080"/></svg>
+        <div>
+          <p id="boot-msg" style="margin:0">Starting WebGPU...</p>
+          <div class="gauge"><b id="boot-bar"></b><span id="boot-pct">0%</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
   <pre id="err"></pre>
   <script type="module" src="./main.js"></script>
 </body>
