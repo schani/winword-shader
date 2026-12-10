@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Microsoft Word for Windows 1.0 — 100% GPU Shader</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #000;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      image-rendering: pixelated;
+      cursor: none;
+      outline: none;
+    }
+    #err {
+      display: none;
+      position: fixed;
+      inset: 24px;
+      background: #000080;
+      color: #fff;
+      font: 14px/1.5 monospace;
+      padding: 20px;
+      border: 2px solid #fff;
+      white-space: pre-wrap;
+      overflow: auto;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gpu" tabindex="0"></canvas>
+  <pre id="err"></pre>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

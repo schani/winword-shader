@@ -1,0 +1,392 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [16 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Times-Bold /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Times-Italic /Encoding /WinAnsiEncoding >>
+endobj
+6 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Times-BoldItalic /Encoding /WinAnsiEncoding >>
+endobj
+7 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+8 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+9 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Oblique /Encoding /WinAnsiEncoding >>
+endobj
+10 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-BoldOblique /Encoding /WinAnsiEncoding >>
+endobj
+11 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>
+endobj
+12 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier-Bold /Encoding /WinAnsiEncoding >>
+endobj
+13 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier-Oblique /Encoding /WinAnsiEncoding >>
+endobj
+14 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier-BoldOblique /Encoding /WinAnsiEncoding >>
+endobj
+15 0 obj
+<< /Font << /F0 3 0 R /F1 4 0 R /F2 5 0 R /F3 6 0 R /F4 7 0 R /F5 8 0 R /F6 9 0 R /F7 10 0 R /F8 11 0 R /F9 12 0 R /F10 13 0 R /F11 14 0 R >> >>
+endobj
+16 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources 15 0 R /Contents 17 0 R >>
+endobj
+17 0 obj
+<< /Length 4619     >>
+stream
+0 0 0 rg 0 0 0 RG
+BT
+/F5 18 Tf
+1 0 0 1 168.4 702.9 Tm
+(Microsoft Word for Windows 1.0) Tj
+ET
+BT
+/F2 12 Tf
+1 0 0 1 156.2 683.1 Tm
+(100% GPU Shader Edition  -  Opus Release \(November 1989\)) Tj
+ET
+BT
+/F5 14 Tf
+1 0 0 1 72 647.1 Tm
+(Welcome to WinWord 1.0 on the GPU) Tj
+ET
+q 0.8 w 72 645.1 m 319.7 645.1 l S Q
+BT
+/F0 10 Tf
+8.5 Tw
+1 0 0 1 72 630.9 Tm
+(Everything you see on screen is computed and rasterized ) Tj
+ET
+BT
+/F1 10 Tf
+1 0 0 1 377.7 630.9 Tm
+(entirely inside WebGPU WGSL) Tj
+ET
+BT
+/F1 10 Tf
+7 Tw
+1 0 0 1 72 616.5 Tm
+(shaders) Tj
+ET
+BT
+/F0 10 Tf
+1 0 0 1 104.8 616.5 Tm
+( - including the Windows 3.0 mouse cursor! Only raw keyboard, mouse, wheel, focus,) Tj
+ET
+BT
+/F0 10 Tf
+6.1 Tw
+1 0 0 1 72 602.1 Tm
+(and clock inputs enter from the CPU. Multi-window MDI editing, authentic ) Tj
+ET
+BT
+/F2 10 Tf
+1 0 0 1 444.7 602.1 Tm
+(Windows 3.0 bitmap) Tj
+ET
+BT
+/F2 10 Tf
+11.5 Tw
+1 0 0 1 72 587.7 Tm
+(fonts) Tj
+ET
+BT
+/F0 10 Tf
+1 0 0 1 92 587.7 Tm
+(, continuous underline, word underline, double underline, S) Tj
+ET
+q 0.6 w 108.5 586.3 m 204.1 586.3 l S Q
+q 0.6 w 220.6 586.3 m 241.1 586.3 l S Q
+q 0.6 w 255.1 586.3 m 292.8 586.3 l S Q
+q 0.5 w 309.3 586.6 m 388.2 586.6 l S Q
+q 0.5 w 309.3 585.2 m 388.2 585.2 l S Q
+BT
+/F0 7.8 Tf
+1 0 0 1 410.3 587.7 Tm
+(MALL) Tj
+ET
+BT
+/F0 10 Tf
+1 0 0 1 432.4 587.7 Tm
+( C) Tj
+ET
+BT
+/F0 7.8 Tf
+1 0 0 1 453.1 587.7 Tm
+(APS) Tj
+ET
+BT
+/F0 10 Tf
+1 0 0 1 467.4 587.7 Tm
+(, strikethrough,) Tj
+ET
+q 0.6 w 483.9 590.5 m 537.2 590.5 l S Q
+BT
+/F0 10 Tf
+6.1 Tw
+1 0 0 1 72 573.3 Tm
+(E=mc) Tj
+ET
+BT
+/F0 6.8 Tf
+1 0 0 1 95.9 576.9 Tm
+(2) Tj
+ET
+BT
+/F0 10 Tf
+1 0 0 1 99.3 573.3 Tm
+( and H) Tj
+ET
+BT
+/F0 6.8 Tf
+1 0 0 1 138.1 571.3 Tm
+(2) Tj
+ET
+BT
+/F0 10 Tf
+1 0 0 1 141.5 573.3 Tm
+(O, movable dialogs, movable & resizable MDI windows, the 1989 Ribbon and 2-) Tj
+ET
+BT
+/F0 10 Tf
+6.9 Tw
+1 0 0 1 72 558.9 Tm
+(row Ruler, undo/redo, clipboard, search & replace, and the virtual filesystem all execute inside) Tj
+ET
+BT
+/F0 10 Tf
+0 Tw
+1 0 0 1 72 544.5 Tm
+(GPU storage buffers.) Tj
+ET
+BT
+/F5 14 Tf
+1 0 0 1 72 512.1 Tm
+(Shader Pipeline Architecture) Tj
+ET
+q 0.8 w 72 510.1 m 263.9 510.1 l S Q
+BT
+/F8 10 Tf
+1 0 0 1 90 495.9 Tm
+(1. fonts_init.wgsl -> 72 native Windows 3.0 96-DPI bitmap) Tj
+ET
+BT
+/F8 10 Tf
+1 0 0 1 90 481.5 Tm
+(strikes \(8-24pt\)) Tj
+ET
+BT
+/F8 10 Tf
+1 0 0 1 90 467.1 Tm
+(2. init.wgsl       -> Boots sample .DOC files & MDI document) Tj
+ET
+BT
+/F8 10 Tf
+1 0 0 1 90 452.7 Tm
+(windows on GPU) Tj
+ET
+BT
+/F8 10 Tf
+1 0 0 1 90 438.3 Tm
+(3. update.wgsl     -> Raw InputFrame -> MDI windows, dialogs,) Tj
+ET
+BT
+/F8 10 Tf
+1 0 0 1 90 423.9 Tm
+(editor & menus) Tj
+ET
+BT
+/F8 10 Tf
+1 0 0 1 90 409.5 Tm
+(4. layout.wgsl     -> Multi-doc word wrap, justification,) Tj
+ET
+BT
+/F8 10 Tf
+1 0 0 1 90 395.1 Tm
+(tabs & pagination) Tj
+ET
+BT
+/F8 10 Tf
+1 0 0 1 90 380.7 Tm
+(5. render.wgsl     -> Fullscreen pixel rasterizer + GPU) Tj
+ET
+BT
+/F8 10 Tf
+1 0 0 1 90 366.3 Tm
+(Windows 3.0 cursors) Tj
+ET
+BT
+/F5 14 Tf
+1 0 0 1 72 333.9 Tm
+(Things to Try Right Now) Tj
+ET
+q 0.8 w 72 331.9 m 233.8 331.9 l S Q
+BT
+/F1 10 Tf
+1 0 0 1 90 317.7 Tm
+(*  ) Tj
+ET
+BT
+/F0 10 Tf
+1 0 0 1 100 317.7 Tm
+(Drag this document title bar to move it, drag any border or corner to resize it, or click) Tj
+ET
+BT
+/F0 10 Tf
+1 0 0 1 108 303.3 Tm
+(MEMO.DOC behind it to switch windows!) Tj
+ET
+BT
+/F1 10 Tf
+1 0 0 1 90 288.9 Tm
+(*  ) Tj
+ET
+BT
+/F0 10 Tf
+1 0 0 1 100 288.9 Tm
+(Open Format -> Paragraph or Edit -> Search and drag any dialog by its blue title bar.) Tj
+ET
+BT
+/F1 10 Tf
+1 0 0 1 90 274.5 Tm
+(*  ) Tj
+ET
+BT
+/F0 10 Tf
+1 0 0 1 100 274.5 Tm
+(Try Window -> Arrange All, Window -> Cascade, Minimize/Maximize, or View -> Short) Tj
+ET
+BT
+/F0 10 Tf
+1 0 0 1 108 260.1 Tm
+(Menus.) Tj
+ET
+BT
+/F1 10 Tf
+1 0 0 1 90 245.7 Tm
+(*  ) Tj
+ET
+BT
+/F0 10 Tf
+1 0 0 1 100 245.7 Tm
+(Use the 1989 Ribbon \(Font, Pts, B/I/K/U/W/D, Sup/Sub, *\) and 2-row Ruler \(Style, Align,) Tj
+ET
+BT
+/F0 10 Tf
+1 0 0 1 108 231.3 Tm
+(Line/Para Spacing, Tab stops & Indents\).) Tj
+ET
+BT
+/F3 12 Tf
+1 0 0 1 72 200.7 Tm
+(Keyboard Shortcuts) Tj
+ET
+BT
+/F4 10 Tf
+1 0 0 1 72 185.4 Tm
+(Ctrl+B Bold) Tj
+ET
+BT
+/F4 10 Tf
+1 0 0 1 180 185.4 Tm
+(Ctrl+I Italic) Tj
+ET
+BT
+/F4 10 Tf
+1 0 0 1 288 185.4 Tm
+(Ctrl+U Underline) Tj
+ET
+BT
+/F4 10 Tf
+1 0 0 1 396 185.4 Tm
+(Ctrl+K Small Caps) Tj
+ET
+BT
+/F4 10 Tf
+1 0 0 1 72 171 Tm
+(Ctrl+L/E/R/J Align) Tj
+ET
+BT
+/F4 10 Tf
+1 0 0 1 180 171 Tm
+(Ctrl+F Search) Tj
+ET
+BT
+/F4 10 Tf
+1 0 0 1 288 171 Tm
+(Ctrl+H Replace) Tj
+ET
+BT
+/F4 10 Tf
+1 0 0 1 396 171 Tm
+(Ctrl+Z Undo) Tj
+ET
+BT
+/F4 10 Tf
+1 0 0 1 72 156.6 Tm
+(Ctrl+N New) Tj
+ET
+BT
+/F4 10 Tf
+1 0 0 1 180 156.6 Tm
+(Ctrl+O Open) Tj
+ET
+BT
+/F4 10 Tf
+1 0 0 1 288 156.6 Tm
+(Ctrl+S Save) Tj
+ET
+BT
+/F4 10 Tf
+1 0 0 1 396 156.6 Tm
+(Ctrl+F6 Next Win) Tj
+ET
+
+endstream
+endobj
+18 0 obj
+<< /Title (README.DOC) /Creator (Microsoft Word for Windows 1.0 - GPU Shader Edition) /Producer (WebGPU WGSL Compute Shader PDF 1.4 Engine) >>
+endobj
+xref
+0 19
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000122 00000 n 
+0000000221 00000 n 
+0000000319 00000 n 
+0000000419 00000 n 
+0000000523 00000 n 
+0000000620 00000 n 
+0000000722 00000 n 
+0000000827 00000 n 
+0000000937 00000 n 
+0000001033 00000 n 
+0000001134 00000 n 
+0000001238 00000 n 
+0000001346 00000 n 
+0000001507 00000 n 
+0000001614 00000 n 
+0000006290 00000 n 
+trailer
+<< /Size 19 /Root 1 0 R /Info 18 0 R >>
+startxref
+6449
+%%EOF
