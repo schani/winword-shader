@@ -733,6 +733,9 @@ fn write_pdf_header_filename(wid: u32) {
 
 @compute @workgroup_size(1)
 fn pdf_export_main() {
+  // Header word 12: Help > How It Works request counter, polled by main.js
+  pdf_buf[12] = state.slides_req_seq;
+
   if (state.initialized == 0u || state.print_req_seq == state.print_done_seq) {
     return;
   }

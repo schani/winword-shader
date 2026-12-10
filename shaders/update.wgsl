@@ -1212,7 +1212,8 @@ fn execute_menu_action(menu_id: i32, item: i32, ui: UiRects) {
     }
   } else if (menu_id == MENU_HELP) {
     if (item == 0) { open_dialog(DLG_KEYBOARD); }
-    else if (item == 1) { open_dialog(DLG_ABOUT); }
+    else if (item == 1) { state.slides_req_seq += 1u; }
+    else if (item == 2) { open_dialog(DLG_ABOUT); }
   } else if (menu_id == MENU_SYSTEM) {
     if (item == 0) { cascade_mdi_wins(ui); }
     else if (item == 1 && has_open_win()) { state.wins[aw].win_state = WIN_STATE_MIN; activate_topmost_win(); }

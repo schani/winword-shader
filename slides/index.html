@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WinWord on the GPU</title>
+<link rel="stylesheet" href="fonts.css">
+<style>
+:root { color-scheme: light; --navy:#000080; --teal:#008080; --gray:#c0c0c0; --dark:#808080; --tip:#ffffe1; --green:#008000; --maroon:#800000; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #008080; overflow: hidden; }
+body { font: 14px/14px 'Helv 8'; color: #000; }
+
+/* ===== stage: 800x450 Win pixels, scaled to fit ===== */
+.stage { position: fixed; left: 50%; top: 50%; width: 800px; height: 450px; transform-origin: 0 0; overflow: hidden; background: var(--teal); }
+.slide { position: absolute; inset: 0; background: var(--teal); visibility: hidden; }
+.slide.active { visibility: visible; }
+.slide.active .reveal { animation: pop 0s steps(1) backwards; }
+@keyframes pop { from { visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) { .slide.active .reveal { animation: none; } }
+
+/* ===== type (font-size = bitmap cell height, so 1 CSS px = 1 font pixel) ===== */
+.ui  { font: 14px/14px 'Helv 8'; }
+.hv  { font: 15px/17px 'Helv 10'; }
+.h3  { font: bold 18px/19px 'Helv 12'; margin: 0; }
+.h2  { font: bold 26px/27px 'Helv 18'; margin: 0; }
+.h1  { font: bold 35px/36px 'Helv 24'; margin: 0; }
+.tx  { font: 18px/20px 'Tms Rmn 12'; }
+.cr  { font: 15px/16px 'Courier 10'; white-space: pre; margin: 0; }
+.cr8 { font: 14px/15px 'Courier 8'; white-space: pre; margin: 0; }
+code { font: 15px 'Courier 10'; }
+.ui code, code.s { font: 14px 'Courier 8'; }
+.h2 code { font: 21px 'Courier 14'; }
+.lbl { font: bold 14px/14px 'Helv 8'; color: var(--dark); margin: 0 0 6px; }
+.dim { color: var(--dark); }
+.u { text-decoration: underline; text-underline-offset: 2px; text-decoration-thickness: 1px; }
+.jump { color: var(--green); text-decoration: underline; text-underline-offset: 2px; text-decoration-thickness: 1px; }
+p { margin: 0; }
+
+/* ===== window ===== */
+.w { position: absolute; display: flex; flex-direction: column; background: var(--gray); border: 1px solid #000; padding: 3px; }
+.w > * { border: 1px solid #000; border-top: 0; flex: none; }
+.w > .tb { border-top: 1px solid #000; }
+.w > .c { flex: 1; min-height: 0; }
+.tb { height: 20px; display: flex; background: var(--navy); color: #fff; font: bold 14px/18px 'Helv 8'; }
+.off > .tb { background: #fff; color: #000; }
+.tb > b { flex: 1; text-align: center; white-space: nowrap; overflow: hidden; padding: 0 4px; }
+.tb > i { flex: none; width: 18px; position: relative; background: var(--gray); }
+.tb > .sys { border-right: 1px solid #000; }
+.tb > .sys::after { content: ''; position: absolute; left: 2px; top: 7px; width: 13px; height: 3px; background: #fff; border: 1px solid #000; box-shadow: 1px 1px 0 var(--dark); box-sizing: border-box; }
+.tb > .mn, .tb > .mx { border-left: 1px solid #000; box-shadow: inset 1px 1px #fff, inset -1px -1px var(--dark), inset -2px -2px var(--dark); }
+.tb > .mn::after, .tb > .mx::after { content: ''; position: absolute; left: 4px; top: 7px; border: 0 solid transparent; border-width: 4px 4px 0; border-top-color: #000; }
+.tb > .mx::after { top: 6px; border-width: 0 4px 4px; border-bottom-color: #000; }
+.mb { height: 19px; background: #fff; display: flex; padding: 2px 3px 0; white-space: nowrap; }
+.mb > span { padding: 0 6px; }
+.bb { background: var(--gray); padding: 4px 6px; display: flex; gap: 4px; }
+.c { background: #fff; position: relative; overflow: hidden; }
+.dlg > .c { background: var(--gray); }
+.st { height: 20px; background: var(--gray); display: flex; gap: 6px; padding: 2px 4px; white-space: nowrap; }
+.st > span { border: 1px solid var(--dark); border-right-color: #fff; border-bottom-color: #fff; padding: 1px 6px 0; }
+.mdi { background: var(--dark); }
+
+/* scrollbar */
+.vs { position: absolute; right: 0; top: 0; bottom: 0; width: 17px; border-left: 1px solid #000; background: var(--gray); }
+.vs > i, .vs > b { position: absolute; left: 0; right: 0; height: 17px; background: var(--gray); box-shadow: inset 1px 1px #fff, inset -1px -1px var(--dark); }
+.vs > i:first-child { top: 0; border-bottom: 1px solid #000; }
+.vs > i:last-child { bottom: 0; border-top: 1px solid #000; }
+.vs > b { height: 16px; border: 1px solid #000; border-left: 0; border-right: 0; }
+.vs > i::after { content: ''; position: absolute; left: 4px; top: 6px; border: 0 solid transparent; border-width: 0 4px 4px; border-bottom-color: #000; }
+.vs > i:last-child::after { top: 6px; border-width: 4px 4px 0; border-top-color: #000; border-bottom-color: transparent; }
+
+/* controls */
+.btn { display: inline-block; min-width: 72px; padding: 5px 10px 3px; text-align: center; background: var(--gray); border: 1px solid #000; box-shadow: inset 1px 1px #fff, inset -1px -1px var(--dark), inset -2px -2px var(--dark); white-space: nowrap; }
+.btn.def { border-width: 2px; }
+.btns { display: flex; justify-content: flex-end; gap: 8px; }
+a.btn, a.dicon { color: #000; text-decoration: none; cursor: pointer; }
+.launch { font: bold 15px/15px 'Helv 10'; padding: 8px 16px 6px; }
+.launch:active { box-shadow: inset 1px 1px var(--dark); }
+.lb { background: #fff; border: 1px solid #000; }
+.lb > div { padding: 2px 4px; }
+.sel { background: var(--navy); color: #fff; }
+.sel .dim { color: #c0c0c0; }
+fieldset { border: 1px solid #000; margin: 0; padding: 4px 8px 8px; }
+legend { padding: 0 3px; }
+hr { border: 0; border-top: 1px solid #000; margin: 10px 0; }
+.tip { position: absolute; background: var(--tip); border: 1px solid #000; }
+
+/* lists */
+.bl { list-style: none; margin: 0; padding: 0; }
+.bl > li { position: relative; padding-left: 16px; margin-top: 6px; }
+.bl > li::before { content: ''; position: absolute; left: 3px; top: 7px; width: 4px; height: 4px; background: #000; }
+.hv.bl > li::before { top: 6px; }
+.ui.bl > li::before { top: 5px; width: 3px; height: 3px; }
+
+/* desktop icons and pixel art */
+.dicon { position: absolute; width: 76px; text-align: center; }
+.dicon > i { display: block; height: 32px; }
+.dicon > span { display: inline-block; margin-top: 3px; background: #fff; padding: 1px 2px 0; }
+.dicon.sel > span { background: var(--navy); color: #fff; }
+[data-i] { display: inline-block; line-height: 0; vertical-align: middle; }
+[data-i] svg { display: block; }
+.desk-h { position: absolute; color: #fff; text-shadow: 2px 2px 0 #000; }
+
+/* ===== slide-specific ===== */
+.shot img { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; }
+.mbox { display: grid; grid-template-columns: 32px 1fr; gap: 14px; padding: 14px 14px 10px; }
+.stat > div { display: flex; align-items: baseline; justify-content: space-between; padding: 4px 10px 3px; border-bottom: 1px solid var(--gray); }
+.stat > div:last-child { border-bottom: 0; }
+.gauge { position: relative; height: 22px; border: 1px solid #000; background: #fff; overflow: hidden; }
+.gauge > b { position: absolute; inset: 0 auto 0 0; background: var(--navy); }
+.gauge > span { position: absolute; inset: 0; text-align: center; line-height: 21px; mix-blend-mode: difference; color: #fff; }
+.pass { display: flex; align-items: flex-start; }
+.pass > .col { width: 106px; text-align: center; }
+.pass > .arr { width: 14px; padding-top: 14px; text-align: center; }
+.pi { width: 44px; height: 44px; margin: 0 auto; display: flex; align-items: center; justify-content: center; border: 1px solid #000; background: #fff; color: var(--navy); font: bold 21px/21px 'Helv 14'; box-shadow: inset -2px -2px var(--gray); }
+.pi.once { background: var(--gray); color: #000; box-shadow: inset 1px 1px #fff, inset -2px -2px var(--dark); }
+.pi.pdf { color: var(--maroon); }
+.pi.rnd { background: var(--navy); color: #fff; box-shadow: none; }
+.pass .name { display: inline-block; margin: 5px 0 6px; padding: 1px 3px 0; font-weight: bold; }
+.pass .col.on .name { background: var(--navy); color: #fff; }
+.pass .desc { text-align: left; color: #000; }
+.pass .file { margin-top: 6px; text-align: left; color: var(--dark); }
+.fm { display: grid; grid-template-columns: 20px 70px 1fr 64px; align-items: center; }
+.fm > * { padding: 2px 3px; }
+.fm > .r { text-align: right; }
+.fm.sel > * { background: var(--navy); color: #fff; }
+.fm.hd > * { font-weight: bold; border-bottom: 1px solid #000; }
+.bits { display: flex; height: 52px; border: 1px solid #000; }
+.bits > div { flex-basis: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; border-right: 1px solid #000; background: var(--gray); box-shadow: inset 1px 1px #fff, inset -1px -1px var(--dark); min-width: 0; overflow: hidden; white-space: nowrap; }
+.bits > div:last-child { border-right: 0; }
+.bits b { font: bold 15px/16px 'Helv 10'; }
+.bits em { font: 14px/14px 'Helv 8'; font-style: normal; color: var(--dark); margin-top: 2px; }
+.bits .x { background: repeating-conic-gradient(var(--dark) 0 25%, var(--gray) 0 50%) 0 0 / 2px 2px; box-shadow: none; }
+.bits .wh { background: #fff; box-shadow: none; }
+.bits .fl b { color: var(--navy); }
+.bits .b1 b { font: bold 14px/14px 'Helv 8'; }
+.bits .ft b { color: var(--teal); }
+.bits .mr b { color: var(--maroon); }
+.mem { display: grid; grid-template-columns: 66px 1fr; gap: 6px 8px; align-items: center; }
+.mem > span { text-align: right; }
+.cells { display: flex; gap: 2px; }
+.cells > div { flex: 1; height: 24px; display: flex; align-items: center; justify-content: center; border: 1px solid #000; background: #fff; }
+.cells.cx > div { background: var(--gray); box-shadow: inset 1px 1px #fff, inset -1px -1px var(--dark); }
+.cells.li > div { background: var(--navy); color: #fff; justify-content: flex-start; padding: 0 6px; }
+.task > div { display: grid; grid-template-columns: 18px 1fr auto; padding: 3px 6px 2px; }
+.task > div > span:first-child { color: var(--dark); }
+.task > .sel > span:first-child { color: #c0c0c0; }
+.fl3 { display: grid; grid-template-columns: 172px 1fr; }
+.tree > div { padding: 2px 4px; display: flex; align-items: center; gap: 4px; }
+.files > div { display: grid; grid-template-columns: 150px 1fr 44px; gap: 8px; padding: 3px 6px 2px; align-items: start; }
+.files > .hd { font-weight: bold; border-bottom: 1px solid #000; }
+.files .r { text-align: right; }
+.drives { display: flex; gap: 10px; padding: 4px 6px; border-bottom: 1px solid #000; background: #fff; align-items: center; }
+.drives > span { display: inline-flex; gap: 3px; align-items: center; padding: 1px 3px 0; }
+.dos { background: #000; color: #c0c0c0; padding: 6px 8px; }
+.blink { animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { visibility: hidden; } }
+
+/* ===== chrome outside the stage ===== */
+.deck-progress { position: fixed; top: 0; left: 0; height: 4px; background: #000080; z-index: 100; pointer-events: none; }
+.deck-counter { position: fixed; bottom: 12px; right: 12px; z-index: 100; font: 28px/28px 'Helv 8'; padding: 6px 14px 2px; background: #c0c0c0; border: 2px solid #000; box-shadow: inset 2px 2px #fff, inset -2px -2px #808080; font-variant-numeric: tabular-nums; }
+.deck-hints { position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); z-index: 100; font: 28px/28px 'Helv 8'; padding: 6px 14px 2px; background: #ffffe1; border: 2px solid #000; white-space: nowrap; transition: opacity .4s; }
+.deck-hints.faded { opacity: 0; pointer-events: none; }
+</style>
+</head>
+<body>
+<div class="stage">
+
+<!-- 1 TITLE -->
+<section class="slide">
+  <div class="w off shot reveal" style="left:372px;top:16px;width:412px">
+    <div class="tb"><i class="sys"></i><b>Microsoft Word - README.DOC</b><i class="mn"></i><i class="mx"></i></div>
+    <div class="c"><img src="../assets/winword-desktop.png" alt="Word for Windows 1.0 desktop rendered by the fragment shader"></div>
+  </div>
+  <div class="w dlg reveal" style="left:28px;top:34px;width:476px">
+    <div class="tb"><i class="sys"></i><b>About Microsoft Word</b></div>
+    <div class="c">
+      <div class="mbox" style="grid-template-columns:36px 1fr;padding:16px 18px 14px">
+        <i data-i="word"></i>
+        <div>
+          <p class="ui">WebGPU - WGSL compute + fragment shaders</p>
+          <p style="font:bold 35px/36px 'Tms Rmn 24';margin:10px 0 10px">Word for Windows 1.0,<br>running on the GPU</p>
+          <p class="hv">A 1989 word processor where the editor, layout engine, window manager, fonts and PDF writer are all shader code.</p>
+          <hr>
+          <div class="kv ui"><span>WGSL:</span><b>12,335 lines</b><span>JavaScript:</span><b>529 lines</b><span>GPU passes per frame:</span><b>6</b></div>
+          <div class="btns" style="margin-top:12px;align-items:center;gap:10px"><a class="btn launch" href="https://github.com/schani/winword-shader">Source on GitHub</a><a class="btn def launch" href="../index.html">Run it in your browser</a></div>
+          <p class="ui dim" style="text-align:right;margin-top:6px">Needs a WebGPU browser: Chrome, Edge or Safari</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <a class="dicon sel reveal" style="left:20px;top:384px" href="../index.html"><i data-i="word"></i><span>WinWord GPU</span></a>
+  <a class="dicon reveal" style="left:100px;top:384px" href="https://github.com/schani/winword-shader"><i data-i="folder"></i><span>GitHub</span></a>
+  <div class="dicon reveal" style="left:180px;top:384px"><i data-i="printer"></i><span>README.PDF</span></div>
+</section>
+
+<!-- 2 WHAT IS THIS -->
+<section class="slide">
+  <div class="w reveal" style="left:20px;top:14px;width:524px;height:422px">
+    <div class="tb"><i class="sys"></i><b>Microsoft Word - WHATIS.DOC</b><i class="mn"></i><i class="mx"></i></div>
+    <div class="mb"><span><u>F</u>ile</span><span><u>E</u>dit</span><span><u>V</u>iew</span><span><u>I</u>nsert</span><span>F<u>o</u>rmat</span><span><u>U</u>tilities</span><span><u>M</u>acro</span><span><u>W</u>indow</span><span><u>H</u>elp</span></div>
+    <div class="c" style="padding:14px 64px 0 20px">
+      <p class="lbl">01 - WHAT IS THIS?</p>
+      <h2 class="h2 u">A faithful recreation of Word 1.0, with the GPU as the computer</h2>
+      <ul class="bl tx" style="margin-top:8px">
+        <li>Looks and behaves like <b>Word for Windows 1.0</b> (codename <i>Opus</i>, Nov 1989) on a Windows 3.0 desktop.</li>
+        <li>You type, select, format, open, save, search, undo and print, in a browser tab.</li>
+        <li><b>All application logic and all state live in GPU buffers</b> and are mutated by WGSL shaders every frame.</li>
+        <li>JavaScript only boots WebGPU, forwards raw keyboard and mouse events, and copies finished PDF bytes out.</li>
+        <li>No canvas 2D, no DOM text, no CPU-side font or document model.</li>
+      </ul>
+      <div class="vs"><i></i><b style="top:17px"></b><i></i></div>
+    </div>
+  </div>
+  <div class="w dlg reveal" style="left:498px;top:148px;width:286px">
+    <div class="tb"><i class="sys"></i><b>The constraint</b></div>
+    <div class="c">
+      <div class="mbox">
+        <i data-i="info"></i>
+        <p class="hv">A shader has no heap, no recursion, no strings, no file I/O and no OS. Everything (text buffers, a virtual filesystem, undo history, the PDF byte stream) is a fixed-size array of <code>u32</code>.</p>
+      </div>
+      <div class="btns" style="justify-content:center;padding:0 0 12px"><span class="btn def">OK</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- 3 FULL SCREENSHOT -->
+<section class="slide">
+  <div class="w shot reveal" style="left:16px;top:16px;width:524px">
+    <div class="tb"><i class="sys"></i><b>Microsoft Word - README.DOC</b><i class="mn"></i><i class="mx"></i></div>
+    <div class="c"><img src="../assets/winword-desktop.png" alt="Full Word 1.0 desktop"></div>
+  </div>
+  <div class="tip reveal" style="left:562px;top:52px;width:222px;padding:12px 12px 12px">
+    <p class="h2">Every pixel here is computed by one fragment shader.</p>
+    <p class="hv" style="margin-top:12px">Title bar, menus, Ribbon, Ruler, document text, scrollbars, status bar, and the mouse cursor.</p>
+  </div>
+  <i data-i="cur" class="reveal" style="position:absolute;left:600px;top:250px"></i>
+</section>
+
+<!-- 5 IN USE -->
+<section class="slide">
+  <div class="w shot reveal" style="left:16px;top:16px;width:470px">
+    <div class="tb"><i class="sys"></i><b>Window &gt; Arrange All - 3 MDI windows</b><i class="mn"></i><i class="mx"></i></div>
+    <div class="c"><img src="../assets/mdi-arrange-all.png" alt="Three tiled MDI document windows"></div>
+  </div>
+  <div class="w reveal" style="left:502px;top:24px;width:282px">
+    <div class="tb"><i class="sys"></i><b>Help</b><i class="mn"></i><i class="mx"></i></div>
+    <div class="c" style="padding:12px 14px 14px">
+      <p class="lbl">IN USE</p>
+      <p class="h2">Multiple documents, movable dialogs</p>
+      <p class="tx" style="margin-top:8px">Window frames, resize hit-testing, z-order and dialog dragging are state transitions in <code>update.wgsl</code>.</p>
+    </div>
+  </div>
+  <div class="w shot reveal" style="left:420px;top:214px;width:364px">
+    <div class="tb"><i class="sys"></i><b>File &gt; Print...</b></div>
+    <div class="c"><img src="../assets/print-dialog.png" alt="Print dialog targeting the GPU PDF writer"></div>
+  </div>
+</section>
+
+<!-- 6 NUMBERS -->
+<section class="slide">
+  <div class="w dlg reveal" style="left:140px;top:18px;width:520px">
+    <div class="tb"><i class="sys"></i><b>Summary Info - Statistics</b></div>
+    <div class="c" style="padding:12px 16px 14px">
+      <p class="lbl">BY THE NUMBERS</p>
+      <p class="h2" style="margin-bottom:10px">Where the code lives</p>
+      <div class="lb stat">
+        <div class="sel"><span class="hv">Lines of WGSL, 8 shader files</span><span class="h2">12,335</span></div>
+        <div><span class="hv">Lines of JavaScript (plumbing only)</span><span class="h2" style="color:var(--maroon)">529</span></div>
+        <div><span class="hv">GPU passes every frame</span><span class="h2">6</span></div>
+        <div><span class="hv">Bitmap font strikes</span><span class="h2" style="color:var(--teal)">72</span></div>
+        <div><span class="hv">Threads unpacking glyphs on frame 0</span><span class="h2">9,216</span></div>
+        <div><span class="hv">GPU state, all zero-initialized</span><span class="h2">~6.6 MB</span></div>
+      </div>
+      <div class="btns" style="margin-top:12px"><span class="btn def">OK</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- 7 DIVIDER -->
+<section class="slide" style="background:linear-gradient(#0000ff, #000000)">
+  <p class="desk-h reveal" style="left:24px;top:20px;font:bold italic 35px/36px 'Tms Rmn 24'">Part 2</p>
+  <p class="desk-h reveal" style="left:40px;top:110px;font:bold italic 70px/72px 'Tms Rmn 24';text-shadow:4px 4px 0 #000">How it works</p>
+  <div class="w dlg reveal" style="left:180px;top:270px;width:440px">
+    <div class="tb"><i class="sys"></i><b>Technical details</b></div>
+    <div class="c" style="padding:14px 18px 16px">
+      <p class="hv">Setup is loading: host, passes, memory, data model, input, layout, fonts, rendering, PDF.</p>
+      <div class="gauge ui" style="margin-top:12px"><b style="width:45%"></b><span>45%</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- 8 CPU vs GPU -->
+<section class="slide">
+  <div class="w off reveal" style="left:16px;top:26px;width:318px;height:398px">
+    <div class="tb"><i class="sys"></i><b>MAIN.JS - Notepad</b><i class="mn"></i><i class="mx"></i></div>
+    <div class="mb"><span><u>F</u>ile</span><span><u>E</u>dit</span><span><u>S</u>earch</span><span><u>H</u>elp</span></div>
+    <div class="c" style="padding:12px 14px">
+      <p class="lbl" style="color:var(--maroon)">CPU - main.js</p>
+      <p class="h2">A dumb pipe.</p>
+      <ul class="bl hv">
+        <li>Requests an adapter, compiles 6 shader modules (each prefixed with <code>common.wgsl</code>).</li>
+        <li>Allocates 9 storage/uniform buffers. <b>Uploads no data.</b></li>
+        <li>Each frame: packs up to 16 raw DOM events into a 544-byte uniform and submits all passes.</li>
+        <li>Polls a 64-byte PDF header; when its sequence number bumps, copies the bytes into a <code>Blob</code> download.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="w reveal" style="left:330px;top:14px;width:454px;height:420px">
+    <div class="tb"><i class="sys"></i><b>SHADERS\*.WGSL</b><i class="mn"></i><i class="mx"></i></div>
+    <div class="c" style="padding:12px 16px">
+      <p class="lbl" style="color:var(--teal)">GPU - shaders/*.wgsl</p>
+      <p class="h2">Everything else.</p>
+      <ul class="bl tx">
+        <li>Document text and formatting, cursor, selection, scroll positions.</li>
+        <li>Double/triple-click detection, wheel normalization, keyboard shortcuts, menu navigation.</li>
+        <li>Window manager, dialogs, tooltips, mouse-cursor shape.</li>
+        <li>Word wrap, justification, pagination, caret placement.</li>
+        <li>Font decoding, every pixel, the PDF file format.</li>
+        <li>Sample documents and an 8-file virtual filesystem, built on frame 0.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 9 PIPELINE -->
+<section class="slide">
+  <div class="w reveal" style="left:10px;top:8px;width:780px;height:434px">
+    <div class="tb"><i class="sys"></i><b>Program Manager</b><i class="mn"></i><i class="mx"></i></div>
+    <div class="mb"><span><u>F</u>ile</span><span><u>O</u>ptions</span><span><u>W</u>indow</span><span><u>H</u>elp</span></div>
+    <div class="c">
+      <div class="w" style="left:8px;top:8px;right:8px;bottom:58px">
+        <div class="tb"><i class="sys"></i><b>FRAME.GRP</b><i class="mn"></i><i class="mx"></i></div>
+        <div class="c" style="padding:12px 14px">
+          <p class="lbl">THE FRAME</p>
+          <p class="h2">One command buffer, six passes, every frame</p>
+          <p class="hv" style="margin:4px 0 16px">All submitted from one <code>requestAnimationFrame</code> callback.</p>
+          <div class="pass ui">
+            <div class="col reveal"><div class="pi once">1a</div><span class="name">Fonts</span><p class="desc">Copy packed font ROM to storage (1 thread), then unpack 9,216 glyphs in parallel (144 x 64).</p><p class="file"><code class="s">fonts_init</code><br>frame 0</p></div>
+            <div class="arr"><i data-i="arr"></i></div>
+            <div class="col reveal"><div class="pi once">1b</div><span class="name">Init</span><p class="desc">Write README.DOC, MEMO.DOC, LETTER.DOC into the VFS; open two cascaded windows; set <code class="s">initialized</code>.</p><p class="file"><code class="s">init</code><br>frame 0</p></div>
+            <div class="arr"><i data-i="arr"></i></div>
+            <div class="col reveal"><div class="pi">2</div><span class="name">Update</span><p class="desc">Consume input events; run the whole application state machine.</p><p class="file"><code class="s">update</code><br>1 thread</p></div>
+            <div class="arr"><i data-i="arr"></i></div>
+            <div class="col reveal"><div class="pi">3</div><span class="name">Layout</span><p class="desc">Re-wrap and paginate windows flagged <code class="s">layout_dirty</code>.</p><p class="file"><code class="s">layout</code><br>1 thread</p></div>
+            <div class="arr"><i data-i="arr"></i></div>
+            <div class="col reveal"><div class="pi pdf">3b</div><span class="name">PDF</span><p class="desc">If a print was requested, emit a PDF. Otherwise return immediately.</p><p class="file"><code class="s">pdf_export</code><br>on demand</p></div>
+            <div class="arr"><i data-i="arr"></i></div>
+            <div class="col on reveal"><div class="pi rnd">4</div><span class="name">Render</span><p class="desc">Fullscreen triangle; the fragment shader draws the whole desktop plus cursor.</p><p class="file"><code class="s">render</code><br>per pixel</p></div>
+          </div>
+        </div>
+      </div>
+      <div class="dicon" style="left:10px;top:346px;width:auto;display:flex;gap:18px;align-items:center">
+        <span class="ui" style="display:flex;align-items:center;gap:6px"><span class="pi once" style="width:18px;height:18px;font-size:0"></span>dispatched every frame, early-exit after frame 0</span>
+        <span class="ui" style="display:flex;align-items:center;gap:6px"><span class="pi" style="width:18px;height:18px;font-size:0"></span>compute, single invocation</span>
+        <span class="ui" style="display:flex;align-items:center;gap:6px"><span class="pi rnd" style="width:18px;height:18px;font-size:0"></span>render pass</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 10 MEMORY -->
+<section class="slide">
+  <div class="w off reveal" style="left:16px;top:20px;width:300px;height:330px">
+    <div class="tb"><i class="sys"></i><b>LIMITS.TXT - Notepad</b><i class="mn"></i><i class="mx"></i></div>
+    <div class="mb"><span><u>F</u>ile</span><span><u>E</u>dit</span><span><u>S</u>earch</span><span><u>H</u>elp</span></div>
+    <div class="c" style="padding:12px 14px">
+      <p class="lbl">GPU MEMORY</p>
+      <p class="h2">The whole app is nine buffers</p>
+      <p class="tx" style="margin-top:8px">Sizes are fixed at boot. Limits fall out of them: <b>16,384 characters</b> per document, <b>4,096 lines</b>, <b>4 windows</b>, <b>16 undo steps</b>, <b>8 files</b>.</p>
+      <p class="tx" style="margin-top:8px">Undo is the biggest consumer: each step snapshots the full document.</p>
+    </div>
+  </div>
+  <div class="w reveal" style="left:306px;top:46px;width:478px;height:362px">
+    <div class="tb"><i class="sys"></i><b>File Manager - C:\GPU\BUFFERS\*.*</b><i class="mn"></i><i class="mx"></i></div>
+    <div class="mb"><span><u>F</u>ile</span><span><u>D</u>isk</span><span><u>T</u>ree</span><span><u>V</u>iew</span><span><u>O</u>ptions</span><span><u>W</u>indow</span><span><u>H</u>elp</span></div>
+    <div class="c ui" style="padding:4px 2px">
+      <div class="fm hd"><span></span><span>Buffer</span><span>Holds</span><span class="r">Size</span></div>
+      <div class="fm"><i data-i="doc" data-s="1"></i><span>inputBuf</span><span>InputFrame uniform: viewport, mouse, 16 events</span><span class="r">544 B</span></div>
+      <div class="fm"><i data-i="doc" data-s="1"></i><span>stateBuf</span><span>AppState: menus, dialogs, drag, 4 x MdiWin</span><span class="r">8 KB</span></div>
+      <div class="fm"><i data-i="doc" data-s="1"></i><span>docsBuf</span><span>4 x 16,384 CharCells</span><span class="r">512 KB</span></div>
+      <div class="fm"><i data-i="doc" data-s="1"></i><span>layoutsBuf</span><span>4 x (4,096 LineInfo + 16,384 char_x)</span><span class="r">768 KB</span></div>
+      <div class="fm"><i data-i="doc" data-s="1"></i><span>fontBuf</span><span>Unpacked glyph bitmaps + packed ROM</span><span class="r">1.45 MB</span></div>
+      <div class="fm sel"><i data-i="doc" data-s="1"></i><span>undoBuf</span><span>16 full-document snapshots</span><span class="r">2.0 MB</span></div>
+      <div class="fm"><i data-i="doc" data-s="1"></i><span>clipBuf</span><span>Formatted clipboard</span><span class="r">128 KB</span></div>
+      <div class="fm"><i data-i="doc" data-s="1"></i><span>fsBuf</span><span>Virtual filesystem, 8 files</span><span class="r">1.0 MB</span></div>
+      <div class="fm"><i data-i="doc" data-s="1"></i><span>pdfBuf</span><span>64-byte header + PDF bytes</span><span class="r">512 KB</span></div>
+    </div>
+    <div class="st"><span>Selected 1 buffer (2.0 MB)</span><span style="flex:1">Total 9 buffers (~6.6 MB)</span></div>
+  </div>
+</section>
+
+<!-- 11 BITFIELDS -->
+<section class="slide">
+  <div class="w reveal" style="left:16px;top:16px;width:768px;height:418px">
+    <div class="tb"><i class="sys"></i><b>CHARCELL.DOC - Data model</b><i class="mn"></i><i class="mx"></i></div>
+    <div class="c" style="padding:14px 18px">
+      <p class="lbl">DATA MODEL</p>
+      <p class="h2">A character is 8 bytes: <code>CharCell { ch_style, para_fmt }</code></p>
+      <p class="hv" style="margin:18px 0 6px"><b>ch_style</b> <span class="dim">u32, the character and its formatting</span></p>
+      <div class="bits">
+        <div class="x" style="flex-grow:9"><em style="color:#000;background:var(--gray);padding:1px 3px 0">31-23</em></div>
+        <div class="mr" style="flex-grow:1"><b>W</b><em>22</em></div>
+        <div class="ft" style="flex-grow:3"><b>size</b><em>21-19</em></div>
+        <div class="ft" style="flex-grow:3"><b>font</b><em>18-16</em></div>
+        <div class="fl b1" style="flex-grow:1"><b>sub</b><em>15</em></div>
+        <div class="fl b1" style="flex-grow:1"><b>sup</b><em>14</em></div>
+        <div class="fl" style="flex-grow:1"><b>S</b><em>13</em></div>
+        <div class="fl" style="flex-grow:1"><b>K</b><em>12</em></div>
+        <div class="fl" style="flex-grow:1"><b>D</b><em>11</em></div>
+        <div class="fl" style="flex-grow:1"><b>U</b><em>10</em></div>
+        <div class="fl" style="flex-grow:1"><b>I</b><em>9</em></div>
+        <div class="fl" style="flex-grow:1"><b>B</b><em>8</em></div>
+        <div class="wh" style="flex-grow:8"><b>ASCII char</b><em>7-0</em></div>
+      </div>
+      <p class="ui dim" style="margin-top:5px">W word underline, sub/sup script, S strike, K small caps, D double underline, U underline, I italic, B bold</p>
+      <p class="hv" style="margin:18px 0 6px"><b>para_fmt</b> <span class="dim">u32, paragraph format, copied onto every character of the paragraph</span></p>
+      <div class="bits">
+        <div class="x" style="flex-grow:2"><em style="color:#000;background:var(--gray);padding:1px 3px 0">31-30</em></div>
+        <div class="mr" style="flex-grow:1"><b>PB</b><em>29</em></div>
+        <div class="mr" style="flex-grow:1"><b>SB</b><em>28</em></div>
+        <div class="ft" style="flex-grow:7"><b>right indent</b><em>27-21</em></div>
+        <div class="ft" style="flex-grow:7"><b>first line</b><em>20-14</em></div>
+        <div class="ft" style="flex-grow:7"><b>left indent</b><em>13-7</em></div>
+        <div class="fl" style="flex-grow:2"><b>spc</b><em>6-5</em></div>
+        <div class="fl" style="flex-grow:2"><b>align</b><em>4-3</em></div>
+        <div class="wh" style="flex-grow:3"><b>style</b><em>2-0</em></div>
+      </div>
+      <p class="ui dim" style="margin-top:5px">PB page break before, SB 12 pt space before, indents in 1/8 inch (first line signed)</p>
+      <p class="tx" style="margin-top:18px">Packing everything into two words makes insert, delete, undo snapshots, clipboard and file save plain array copies.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 12 INPUT -->
+<section class="slide">
+  <div class="w off reveal" style="left:16px;top:20px;width:306px;height:410px">
+    <div class="tb"><i class="sys"></i><b>Help - Input</b><i class="mn"></i><i class="mx"></i></div>
+    <div class="c" style="padding:12px 28px 12px 14px">
+      <p class="lbl">INPUT</p>
+      <p class="h2">Raw events in, meaning decided on the GPU</p>
+      <ul class="bl hv">
+        <li>JS writes an <code>InputFrame</code>: viewport, mouse x/y/buttons, time, and up to 16 events of 32 bytes.</li>
+        <li>No DOM <code>dblclick</code>: the shader counts clicks within 420 ms and 5 px, in the same UI region.</li>
+        <li>Wheel <code>deltaMode</code> (pixel / line / page) is normalized in WGSL.</li>
+        <li>Key codes and modifiers map to shortcuts, menus and dialog fields in <code>handle_keydown</code>.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="w reveal" style="left:300px;top:50px;width:484px">
+    <div class="tb"><i class="sys"></i><b>UPDATE.WGSL - Notepad</b><i class="mn"></i><i class="mx"></i></div>
+    <div class="mb"><span><u>F</u>ile</span><span><u>E</u>dit</span><span><u>S</u>earch</span><span><u>H</u>elp</span></div>
+    <div class="c" style="padding:10px 12px 12px">
+<pre class="cr">let same_spot = abs(ev.x - state.last_click_x) &lt;= 5
+             &amp;&amp; abs(ev.y - state.last_click_y) &lt;= 5;
+let fast_enough = (state.time_ms &gt;= state.last_click_ms)
+  &amp;&amp; (state.time_ms - state.last_click_ms &lt;= 420u);
+let region_sig = (state.active_dialog &lt;&lt; 4u)
+  | select(0u, 1u, state.active_menu != MENU_NONE);
+if (same_spot &amp;&amp; fast_enough
+    &amp;&amp; region_sig == state.last_click_region) {
+  state.click_count += 1u;
+} else {
+  state.click_count = 1u;
+}
+...
+let is_dbl = (state.click_count == 2u);
+let is_triple = (state.click_count &gt;= 3u);</pre>
+    </div>
+    <div class="st"><span>update.wgsl, update_main()</span></div>
+  </div>
+</section>
+
+<!-- 13 UPDATE PASS -->
+<section class="slide">
+  <div class="w reveal" style="left:16px;top:12px;width:768px;height:426px">
+    <div class="tb"><i class="sys"></i><b>Help - UPDATE.WGSL</b><i class="mn"></i><i class="mx"></i></div>
+    <div class="mb"><span><u>F</u>ile</span><span><u>E</u>dit</span><span><u>B</u>ookmark</span><span><u>H</u>elp</span></div>
+    <div class="bb"><span class="btn" style="min-width:60px"><u>I</u>ndex</span><span class="btn" style="min-width:60px"><u>B</u>ack</span><span class="btn" style="min-width:60px">B<u>r</u>owse &lt;&lt;</span><span class="btn" style="min-width:60px">Br<u>o</u>wse &gt;&gt;</span><span class="btn" style="min-width:60px"><u>S</u>earch</span></div>
+    <div class="c" style="padding:14px 18px">
+      <p class="lbl">PASS 2 - update.wgsl</p>
+      <p class="h2">The application is one single-threaded compute invocation</p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:6px">
+        <ul class="bl tx">
+          <li><code>@workgroup_size(1)</code>, dispatched once: a classic event loop over the frame's events, then continuous drag, cursor shape and tooltip updates.</li>
+          <li>Every interaction is a state transition on <span class="jump">AppState</span>: menus, 12 dialogs, 11 drag modes, window z-order.</li>
+          <li>Edits shift <span class="jump">CharCell</span> arrays in place and set <code>layout_dirty</code>.</li>
+        </ul>
+        <ul class="bl tx">
+          <li><b>Undo/redo:</b> a 16-slot ring; <code>push_undo</code> copies the whole document plus cursor and tab stops.</li>
+          <li><b>Clipboard:</b> its own buffer of formatted cells.</li>
+          <li><b>Files:</b> Open / Save As read and write <code>fsBuf</code> slots by name (case-insensitive).</li>
+          <li>Hit-testing reuses <code>compute_ui_rects</code> / <code>compute_mdi_rects</code> from <span class="jump">common.wgsl</span>, so update and render agree on geometry.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 14 LAYOUT -->
+<section class="slide">
+  <div class="w reveal" style="left:16px;top:16px;width:446px;height:418px">
+    <div class="tb"><i class="sys"></i><b>LAYOUT.WGSL - Tables</b><i class="mn"></i><i class="mx"></i></div>
+    <div class="c" style="padding:12px 30px 12px 16px">
+      <p class="lbl">PASS 3 - layout.wgsl</p>
+      <p class="h2">Word wrap produces two lookup tables</p>
+      <div class="mem ui" style="margin-top:18px">
+        <span>CharCell[ ]</span>
+        <div class="cells cr"><div>T</div><div>h</div><div>e</div><div><i data-i="spc" data-s="1"></i></div><div>q</div><div>u</div><div>i</div><div>c</div><div>k</div><div><i data-i="spc" data-s="1"></i></div><div>f</div><div>o</div><div>x</div><div><i data-i="pil" data-s="1"></i></div></div>
+        <span>char_x[ ]</span>
+        <div class="cells cx"><div>x|w</div><div>x|w</div><div>x|w</div><div>x|w</div><div>x|w</div><div>x|w</div><div>x|w</div><div>x|w</div><div>x|w</div><div>x|w</div><div>x|w</div><div>x|w</div><div>x|w</div><div>x|w</div></div>
+        <span>LineInfo[ ]</span>
+        <div class="cells li"><div style="flex:10">line 0: chars 0-10, y, height, baseline</div><div style="flex:4">line 1: 10-14</div></div>
+      </div>
+      <p class="hv" style="margin-top:18px"><code>char_x</code> packs <code>(x + 4096) | (width &lt;&lt; 16)</code>.</p>
+      <p class="hv" style="margin-top:8px"><code>LineInfo</code> is 32 bytes: char range, y, height, baseline, width, x, flags (para start/end, page break, justify, page number).</p>
+    </div>
+  </div>
+  <div class="w off reveal" style="left:452px;top:44px;width:332px;height:384px">
+    <div class="tb"><i class="sys"></i><b>Help - Layout</b><i class="mn"></i><i class="mx"></i></div>
+    <div class="c" style="padding:6px 14px 10px">
+      <ul class="bl tx">
+        <li>Runs only for windows whose <code>layout_dirty</code> flag is set.</li>
+        <li>Greedy line breaking with per-glyph advances read from <code>fontBuf</code>: the same widths the renderer uses.</li>
+        <li>Indents, tab stops, alignment and justification (never the last line of a paragraph).</li>
+        <li>Paginates at 80 px/inch: 6.5 inch text column = 520 px, 660 px page body. Normal, Page and Draft views.</li>
+        <li>Also computes word and paragraph counts, caret position and auto-scroll.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 15 FONTS -->
+<section class="slide">
+  <div class="w dlg reveal" style="left:16px;top:16px;width:384px">
+    <div class="tb"><i class="sys"></i><b>Fonts</b></div>
+    <div class="c ui" style="padding:10px 12px">
+      <p>Installed <u>F</u>onts:</p>
+      <div class="lb" style="margin:4px 0 10px">
+        <div>Courier 8,10,12,14,18,24 (VGA res)</div>
+        <div class="sel">Helv 8,10,12,14,18,24 (VGA res)</div>
+        <div>Tms Rmn 8,10,12,14,18,24 (VGA res)</div>
+      </div>
+      <fieldset style="background:#fff">
+        <legend style="background:var(--gray)">Sample</legend>
+        <p style="font:35px/36px 'Tms Rmn 24'">AaBbYyZz <i>Tms Rmn</i></p>
+        <p style="font:bold 35px/36px 'Helv 24'">AaBbYyZz Helv</p>
+        <p style="font:italic 26px/28px 'Tms Rmn 18'">The quick brown fox</p>
+        <p style="font:bold 18px/20px 'Helv 12'">jumps over the lazy dog</p>
+        <p style="font:18px/20px 'Courier 12'">fn sample_glyph() -&gt; bool</p>
+        <p style="font:14px/16px 'Helv 8';margin-top:4px">Helv 8: menus, title bars, dialogs</p>
+        <p style="font:14px/16px 'Courier 8'">Courier 8: status lines</p>
+      </fieldset>
+      <div class="btns" style="margin-top:10px"><span class="btn def">OK</span><span class="btn"><u>R</u>emove</span><span class="btn"><u>A</u>dd...</span></div>
+    </div>
+  </div>
+  <div class="w reveal" style="left:388px;top:12px;width:396px;height:252px">
+    <div class="tb"><i class="sys"></i><b>Help - Fonts</b><i class="mn"></i><i class="mx"></i></div>
+    <div class="c" style="padding:10px 14px">
+      <p class="lbl">PASS 1a - fonts_init.wgsl</p>
+      <p class="h2">72 bitmap fonts, decoded by 9,216 threads</p>
+      <ul class="bl hv">
+        <li>Glyph bits are baked into the shader as <code>const</code> arrays (~26K words plus offsets and metrics).</li>
+        <li>A 1-thread pass copies that ROM into <code>fontBuf</code> once, avoiding per-thread stack spills.</li>
+        <li>Then 144 x 64 threads, <b>one per glyph</b>, expand it into a 36-word cell: 35 row masks + metrics.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="w off reveal" style="left:404px;top:262px;width:380px">
+    <div class="tb"><i class="sys"></i><b>FONTS.WGSL - Notepad</b><i class="mn"></i><i class="mx"></i></div>
+    <div class="c" style="padding:8px 10px">
+<pre class="cr8">// 3 fonts x 6 sizes x 4 styles x 128 glyphs
+return (((fid * 6u + sid) * 4u + st) * 128u
+         + (glyph &amp; 127u)) * 36u;
+
+// sampling a pixel is one load and a shift
+let row = font_buf[base + u32(gy)];
+return ((row &gt;&gt; (31u - u32(bx))) &amp; 1u) != 0u;</pre>
+    </div>
+  </div>
+</section>
+
+<!-- 16 RENDER LADDER -->
+<section class="slide">
+  <div class="w off reveal" style="left:16px;top:20px;width:340px;height:410px">
+    <div class="tb"><i class="sys"></i><b>Help - Render</b><i class="mn"></i><i class="mx"></i></div>
+    <div class="c" style="padding:12px 14px">
+      <p class="lbl">PASS 4 - render.wgsl</p>
+      <p class="h2">Each pixel asks: what's on top of me?</p>
+      <p class="tx" style="margin-top:10px">No vertex geometry and no textures. One triangle covers the screen; <code>fs_main</code> calls <code>render_scene(px, py)</code>, which walks UI layers top-down and returns at the first hit.</p>
+      <p class="tx" style="margin-top:10px">Inside a document window, two binary searches find the glyph: over <code>LineInfo</code> by y, then over <code>char_x</code> by x. Then one bit is read from <code>fontBuf</code>.</p>
+    </div>
+  </div>
+  <div class="w dlg reveal" style="left:372px;top:34px;width:412px">
+    <div class="tb"><i class="sys"></i><b>Task List</b></div>
+    <div class="c ui" style="padding:10px 12px 12px">
+      <div class="lb task">
+        <div><span>1</span><span>Dropdown menu</span><span class="dim">active_menu</span></div>
+        <div><span>2</span><span>Modal dialog</span><span class="dim">12 kinds, movable</span></div>
+        <div><span>3</span><span>Ribbon / Ruler tooltip</span><span class="dim">pale-yellow box</span></div>
+        <div><span>4</span><span>Frame border and app title bar</span><span></span></div>
+        <div><span>5</span><span>Menu bar</span><span class="dim">File ... Help</span></div>
+        <div><span>6</span><span>Ribbon</span><span class="dim">font, size, B I K U W D</span></div>
+        <div><span>7</span><span>2-row Ruler</span><span class="dim">style, align, tabs, scale</span></div>
+        <div><span>8</span><span>Status bar</span><span></span></div>
+        <div class="sel"><span>9</span><span>MDI windows by z-order, then text</span><span class="dim">binary search, glyph bit</span></div>
+        <div><span>10</span><span>GPU mouse cursor overlay</span><span class="dim">arrow, I-beam, resize, move</span></div>
+      </div>
+      <div class="btns" style="justify-content:space-between;margin-top:10px"><span class="btn def"><u>S</u>witch To</span><span class="btn"><u>E</u>nd Task</span><span class="btn">Cancel</span></div>
+      <div class="btns" style="justify-content:space-between;margin-top:8px"><span class="btn"><u>C</u>ascade</span><span class="btn"><u>T</u>ile</span><span class="btn"><u>A</u>rrange Icons</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- 17 fs_main -->
+<section class="slide">
+  <div class="w reveal" style="left:16px;top:14px;width:600px">
+    <div class="tb"><i class="sys"></i><b>RENDER.WGSL - Notepad</b><i class="mn"></i><i class="mx"></i></div>
+    <div class="mb"><span><u>F</u>ile</span><span><u>E</u>dit</span><span><u>S</u>earch</span><span><u>H</u>elp</span></div>
+    <div class="c" style="padding:10px 14px 12px">
+<pre class="cr">@vertex
+fn vs_main(@builtin(vertex_index) vid: u32) -&gt; VsOut {
+  var p = array&lt;vec2&lt;f32&gt;, 3&gt;(
+    vec2&lt;f32&gt;(-1.0, -1.0),
+    vec2&lt;f32&gt;( 3.0, -1.0),
+    vec2&lt;f32&gt;(-1.0,  3.0)
+  );
+  ...
+}
+
+@fragment
+fn fs_main(@builtin(position) frag_pos: vec4&lt;f32&gt;)
+    -&gt; @location(0) vec4&lt;f32&gt; {
+  let px = i32(frag_pos.x);
+  let py = i32(frag_pos.y);
+  let col = render_scene(px, py);
+  return vec4&lt;f32&gt;(overlay_gpu_cursor(px, py, col), 1.0);
+}</pre>
+    </div>
+  </div>
+  <div class="w dlg reveal" style="left:484px;top:44px;width:300px">
+    <div class="tb"><i class="sys"></i><b>The entire draw call</b></div>
+    <div class="c"><div class="mbox" style="padding:12px 14px"><i data-i="info"></i><p class="h2" style="white-space:nowrap">Three vertices.<br>The rest is a<br>function of (x, y).</p></div></div>
+  </div>
+  <div class="tip hv reveal" style="left:484px;top:188px;width:300px;padding:8px 10px 7px">JS calls <code class="s">pass.draw(3)</code>; the canvas uses <code class="s">image-rendering: pixelated</code> and hides the OS cursor.</div>
+</section>
+
+<!-- 18 PDF FLOW -->
+<section class="slide">
+  <div class="w reveal" style="left:16px;top:12px;width:768px;height:132px">
+    <div class="tb"><i class="sys"></i><b>Print Manager</b><i class="mn"></i><i class="mx"></i></div>
+    <div class="c" style="padding:8px 14px">
+      <p class="lbl" style="color:var(--maroon)">PASS 3b - pdf_export.wgsl</p>
+      <p class="h2">Printing: a compute shader writes a PDF file</p>
+      <div class="ui sel" style="display:flex;gap:28px;padding:2px 6px 1px;margin-top:8px"><span>GPU PDF Writer (WEBGPU) [Printing]</span><span>README.DOC</span><span>6.7 KB</span></div>
+    </div>
+  </div>
+  <div class="w dlg reveal" style="left:16px;top:156px;width:172px;height:150px">
+    <div class="tb"><i class="sys"></i><b>1 - update</b></div>
+    <div class="c ui" style="padding:8px 10px"><p class="h3">Print dialog OK</p><p style="margin-top:6px">Stores range, copies, draft flag; increments <code class="s">print_req_seq</code>.</p></div>
+  </div>
+  <i data-i="arr" class="reveal" style="position:absolute;left:192px;top:222px"></i>
+  <div class="w dlg reveal" style="left:212px;top:156px;width:172px;height:150px">
+    <div class="tb"><i class="sys"></i><b>2 - pdf_export</b></div>
+    <div class="c ui" style="padding:8px 10px"><p class="h3">Emit bytes</p><p style="margin-top:6px">Packs bytes into <code class="s">u32</code> words; static PDF syntax comes from a byte ROM; object offsets recorded for xref.</p></div>
+  </div>
+  <i data-i="arr" class="reveal" style="position:absolute;left:388px;top:222px"></i>
+  <div class="w dlg reveal" style="left:408px;top:156px;width:172px;height:150px">
+    <div class="tb"><i class="sys"></i><b>3 - pdf_export</b></div>
+    <div class="c ui" style="padding:8px 10px"><p class="h3">Publish header</p><p style="margin-top:6px">Writes length, page count and filename, then the sequence number last.</p></div>
+  </div>
+  <i data-i="arr" class="reveal" style="position:absolute;left:584px;top:222px"></i>
+  <div class="w dlg off reveal" style="left:604px;top:156px;width:180px;height:150px">
+    <div class="tb"><i class="sys"></i><b>4 - main.js</b></div>
+    <div class="c ui" style="padding:8px 10px"><p class="h3">Copy out</p><p style="margin-top:6px">Sees a new seq in the 64-byte header readback, maps the bytes, triggers a download.</p></div>
+  </div>
+  <div class="w off reveal" style="left:16px;top:318px;width:768px;height:120px">
+    <div class="tb"><i class="sys"></i><b>PDF.TXT - Notepad</b><i class="mn"></i><i class="mx"></i></div>
+    <div class="c" style="padding:4px 14px">
+      <ul class="bl hv" style="columns:2;column-gap:28px">
+        <li style="margin-top:2px">Catalog, Pages, 12 Base-14 Type 1 fonts, shared resources, page + content-stream pairs, Info, xref, trailer.</li>
+        <li>Content <code>/Length</code> is backpatched after the stream is written.</li>
+        <li style="margin-top:2px">Glyph widths from Adobe AFM tables; justification via the PDF <code>Tw</code> operator.</li>
+        <li>Underlines and strikethrough are vector rules; draft mode switches to Courier 10 pt.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 19 PDF OUTPUT -->
+<section class="slide">
+  <div class="w shot reveal" style="left:16px;top:10px;width:324px">
+    <div class="tb"><i class="sys"></i><b>README.PDF - 6.7 KB</b><i class="mn"></i><i class="mx"></i></div>
+    <div class="c"><img src="../assets/pdf-output-preview.png" alt="Rendered page of GPU-generated README.pdf" style="image-rendering:auto"></div>
+  </div>
+  <div class="w reveal" style="left:362px;top:44px;width:422px;height:356px">
+    <div class="tb"><i class="sys"></i><b>Help - Output</b><i class="mn"></i><i class="mx"></i></div>
+    <div class="c" style="padding:12px 16px">
+      <p class="lbl">OUTPUT</p>
+      <p class="h2">A real PDF any viewer opens</p>
+      <p class="tx" style="margin-top:8px">The repo ships the exact file the shader produced: <code>assets/README.pdf</code>.</p>
+      <ul class="bl tx">
+        <li>Layout is not re-run: the writer walks the same <code>LineInfo</code> table the screen uses, so page breaks match.</li>
+        <li>Print range All / Current page / Pages, and collated copies, capped at 110 output pages.</li>
+        <li>Idle cost is one branch: if <code>print_req_seq == print_done_seq</code>, return.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 20 DESIGN PATTERNS -->
+<section class="slide">
+  <p class="desk-h h1 reveal" style="left:18px;top:12px">How you write an app without a CPU</p>
+  <div class="w dlg reveal" style="left:16px;top:60px;width:248px;height:186px">
+    <div class="tb"><i class="sys"></i><b>Fixed arrays only</b></div>
+    <div class="c"><div class="mbox"><i data-i="stop"></i><p class="hv">Every structure has a compile-time maximum. Bounds become product limits: 16K chars, 4 windows, 16 undos.</p></div><div class="btns" style="position:absolute;left:0;right:0;bottom:12px;justify-content:center"><span class="btn def">OK</span></div></div>
+  </div>
+  <div class="w dlg reveal" style="left:276px;top:60px;width:248px;height:186px">
+    <div class="tb"><i class="sys"></i><b>Serial where it must be</b></div>
+    <div class="c"><div class="mbox"><i data-i="info"></i><p class="hv">Stateful passes run as one invocation, so ordering is trivially correct. Parallelism goes where it is free: glyph unpacking and pixels.</p></div><div class="btns" style="position:absolute;left:0;right:0;bottom:12px;justify-content:center"><span class="btn def">OK</span></div></div>
+  </div>
+  <div class="w dlg reveal" style="left:536px;top:60px;width:248px;height:186px">
+    <div class="tb"><i class="sys"></i><b>Shared geometry</b></div>
+    <div class="c"><div class="mbox"><i data-i="info"></i><p class="hv"><code>common.wgsl</code> is prepended to every module, so hit-testing and drawing compute identical rectangles.</p></div><div class="btns" style="position:absolute;left:0;right:0;bottom:12px;justify-content:center"><span class="btn def">OK</span></div></div>
+  </div>
+  <div class="w dlg reveal" style="left:16px;top:254px;width:248px;height:186px">
+    <div class="tb"><i class="sys"></i><b>Dirty flags, early exits</b></div>
+    <div class="c"><div class="mbox"><i data-i="excl"></i><p class="hv">Init passes return once <code>initialized</code> is set; layout skips clean windows; PDF exits when idle.</p></div><div class="btns" style="position:absolute;left:0;right:0;bottom:12px;justify-content:center"><span class="btn def">OK</span></div></div>
+  </div>
+  <div class="w dlg reveal" style="left:276px;top:254px;width:248px;height:186px">
+    <div class="tb"><i class="sys"></i><b>Strings as data</b></div>
+    <div class="c"><div class="mbox"><i data-i="info"></i><p class="hv">Menu labels, tooltips, PDF syntax and sample documents are packed four ASCII bytes per <code>u32</code>.</p></div><div class="btns" style="position:absolute;left:0;right:0;bottom:12px;justify-content:center"><span class="btn def">OK</span></div></div>
+  </div>
+  <div class="w dlg reveal" style="left:536px;top:254px;width:248px;height:186px">
+    <div class="tb"><i class="sys"></i><b>Sequence-number handoff</b></div>
+    <div class="c"><div class="mbox"><i data-i="excl"></i><p class="hv">The only GPU-to-CPU channel: a header whose seq is written last. JS polls without blocking the frame.</p></div><div class="btns" style="position:absolute;left:0;right:0;bottom:12px;justify-content:center"><span class="btn def">OK</span></div></div>
+  </div>
+</section>
+
+</div>
+
+<script>
+var PAL = { k:'#000000', w:'#ffffff', g:'#c0c0c0', d:'#808080', b:'#000080', t:'#008080', y:'#ffff00', r:'#ff0000' };
+var ICONS = {
+  word: ['................','.kkkkkkkkkkkkkk.','.kbbbbbbbbbbbbk.','.kbwbbbbbbbbwbk.','.kbwbbbbbbbbwbk.','.kbwbbbwwbbbwbk.','.kbwbbbwwbbbwbk.','.kbwbbwbbwbbwbk.','.kbbwbwbbwbwbbk.','.kbbwwbbbbwwbbk.','.kbbwbbbbbbwbbk.','.kbbbbbbbbbbbbk.','.kwwwwwwwwwwwwk.','.kwkkkkkkkkkkwk.','.kwwwwwwwwwwwwk.','.kkkkkkkkkkkkkk.'],
+  doc: ['..kkkkkkkkk.....','..kwwwwwwwkk....','..kwwwwwwwkwk...','..kwkkkkwwkkkk..','..kwwwwwwwwwwk..','..kwkkkkkkkkwk..','..kwwwwwwwwwwk..','..kwkkkkkkkkwk..','..kwwwwwwwwwwk..','..kwkkkkkkwwwk..','..kwwwwwwwwwwk..','..kwkkkkkkkkwk..','..kwwwwwwwwwwk..','..kwkkkkkwwwwk..','..kwwwwwwwwwwk..','..kkkkkkkkkkkk..'],
+  note: ['...k.k.k.k.k....','..kkkkkkkkkkkk..','..kwwwwwwwwwwk..','..kwbbbbbbbbwk..','..kwwwwwwwwwwk..','..kwbbbbbbwwwk..','..kwwwwwwwwwwk..','..kwbbbbbbbbwk..','..kwwwwwwwwwwk..','..kwbbbbbwwwwk..','..kwwwwwwwwwwk..','..kwbbbbbbbbwk..','..kwwwwwwwwwwk..','..kwwwwwwwwwwk..','..kkkkkkkkkkkk..','................'],
+  dos: ['................','.kkkkkkkkkkkkkk.','.kggggggggggggk.','.kgkkkkkkkkkkgk.','.kgkwkkkkkkkkgk.','.kgkkwkkkkkkkgk.','.kgkwkkwwwkkkgk.','.kgkkkkkkkkkkgk.','.kgkkkkkkkkkkgk.','.kgkkkkkkkkkkgk.','.kggggggggggggk.','.kkkkkkkkkkkkkk.','.....kggggk.....','...kkkkkkkkkk...','...kggggggggk...','...kkkkkkkkkk...'],
+  printer: ['................','....kkkkkkkk....','....kwwwwwwk....','....kwkkkkwk....','....kwwwwwwk....','.kkkkkkkkkkkkkk.','.kggggggggggggk.','.kggggggggggrgk.','.kggggggggggggk.','.kkkkkkkkkkkkkk.','..kwwwwwwwwwwk..','..kwkkkkkkkkwk..','..kwwwwwwwwwwk..','..kkkkkkkkkkkk..','................','................'],
+  info: ['.....kkkkkk.....','...kkbbbbbbkk...','..kbbbbwwbbbbk..','.kbbbbbwwbbbbbk.','.kbbbbbbbbbbbbk.','kbbbbbwwwbbbbbbk','kbbbbbbwwbbbbbbk','kbbbbbbwwbbbbbbk','kbbbbbbwwbbbbbbk','kbbbbbbwwbbbbbbk','.kbbbbbwwbbbbbk.','.kbbbbwwwwbbbbk.','..kbbbbbbbbbbk..','...kkbbbbbbkk...','.....kkkkkk.....','................'],
+  stop: ['.....kkkkkk.....','....krrrrrrk....','...krrrrrrrrk...','..krrrrrrrrrrk..','.krrrrrrrrrrrrk.','krrrrrrrrrrrrrrk','krwwwwwwwwwwwwrk','krwwwwwwwwwwwwrk','krrrrrrrrrrrrrrk','krrrrrrrrrrrrrrk','.krrrrrrrrrrrrk.','..krrrrrrrrrrk..','...krrrrrrrrk...','....krrrrrrk....','.....kkkkkk.....','................'],
+  excl: ['.....kkkkkk.....','...kkyyyyyykk...','..kyyyyyyyyyyk..','.kyyyyykkyyyyyk.','.kyyyyykkyyyyyk.','kyyyyyykkyyyyyyk','kyyyyyykkyyyyyyk','kyyyyyykkyyyyyyk','kyyyyyykkyyyyyyk','kyyyyyyyyyyyyyyk','.kyyyyykkyyyyyk.','.kyyyyykkyyyyyk.','..kyyyyyyyyyyk..','...kkyyyyyykk...','.....kkkkkk.....','................'],
+  cur: ['k...........','kk..........','kwk.........','kwwk........','kwwwk.......','kwwwwk......','kwwwwwk.....','kwwwwwwk....','kwwwwwwwk...','kwwwwwwwwk..','kwwwwwkkkkk.','kwwkwwk.....','kwk.kwwk....','kk..kwwk....','k....kwwk...','.....kwwk...','......kk....'],
+  arr: ['.....k...','.....kk..','kkkkkkkk.','kkkkkkkkk','kkkkkkkk.','.....kk..','.....k...'],
+  spc: ['k.....k','kkkkkkk'],
+  pil: ['.kkkkk','kkkk.k','kkkk.k','.kkk.k','...k.k','...k.k','...k.k','...k.k'],
+  folder: ['................','................','..kkkkk.........','.kyyyyyk........','.kyyyyyykkkkkkk.','.kyyyyyyyyyyyyk.','.kyyyyyyyyyyyyk.','.kyyyyyyyyyyyyk.','.kyyyyyyyyyyyyk.','.kyyyyyyyyyyyyk.','.kyyyyyyyyyyyyk.','.kyyyyyyyyyyyyk.','.kkkkkkkkkkkkkk.','................','................','................'],
+  drive: ['................','................','................','................','.kkkkkkkkkkkkkk.','.kggggggggggggk.','.kgkkkkkkkkkkgk.','.kggggggggggggk.','.kgggggggggggtk.','.kkkkkkkkkkkkkk.','................','................','................','................','................','................']
+};
+function pixelSvg(name, s) {
+  var m = ICONS[name], h = m.length, w = 0, r = '';
+  m.forEach(function (row, y) {
+    w = Math.max(w, row.length);
+    for (var x = 0; x < row.length; x++) if (PAL[row[x]]) r += '<rect x="' + x + '" y="' + y + '" width="1" height="1" fill="' + PAL[row[x]] + '"/>';
+  });
+  return '<svg width="' + w * s + '" height="' + h * s + '" viewBox="0 0 ' + w + ' ' + h + '" shape-rendering="crispEdges">' + r + '</svg>';
+}
+document.querySelectorAll('[data-i]').forEach(function (el) { el.innerHTML = pixelSvg(el.dataset.i, +(el.dataset.s || 2)); });
+
+class SlideEngine {
+  constructor() {
+    this.stage = document.querySelector('.stage');
+    this.slides = [].slice.call(document.querySelectorAll('.slide'));
+    this.total = this.slides.length;
+    this.current = -1;
+    this.slides.forEach(function (s) {
+      [].slice.call(s.querySelectorAll('.reveal')).forEach(function (el, i) { el.style.animationDelay = (i * 110) + 'ms'; });
+    });
+    this.buildChrome();
+    this.bindEvents();
+    this.fit();
+    var h = parseInt(location.hash.slice(1), 10);
+    this.goTo(h >= 1 && h <= this.total ? h - 1 : 0);
+  }
+  fit() {
+    var s = Math.min(window.innerWidth / 800, window.innerHeight / 450);
+    this.stage.style.transform = 'scale(' + s + ') translate(-50%, -50%)';
+  }
+  buildChrome() {
+    var self = this;
+    this.bar = document.createElement('div'); this.bar.className = 'deck-progress'; document.body.appendChild(this.bar);
+    this.counter = document.createElement('div'); this.counter.className = 'deck-counter'; document.body.appendChild(this.counter);
+    var hints = document.createElement('div'); hints.className = 'deck-hints';
+    hints.textContent = 'Arrow keys / Space / scroll to navigate'; document.body.appendChild(hints); this.hints = hints;
+    this.hintTimer = setTimeout(function () { hints.classList.add('faded'); }, 4000);
+  }
+  bindEvents() {
+    var self = this;
+    window.addEventListener('resize', function () { self.fit(); });
+    document.addEventListener('keydown', function (e) {
+      if (['ArrowDown', 'ArrowRight', ' ', 'PageDown'].indexOf(e.key) >= 0) { e.preventDefault(); self.next(); }
+      else if (['ArrowUp', 'ArrowLeft', 'PageUp'].indexOf(e.key) >= 0) { e.preventDefault(); self.prev(); }
+      else if (e.key === 'Home') { e.preventDefault(); self.goTo(0); }
+      else if (e.key === 'End') { e.preventDefault(); self.goTo(self.total - 1); }
+      else return;
+      self.fadeHints();
+    });
+    var lock = 0, acc = 0;
+    window.addEventListener('wheel', function (e) {
+      e.preventDefault();
+      var now = Date.now();
+      if (now < lock) return;
+      acc += e.deltaY;
+      if (Math.abs(acc) > 40) { acc > 0 ? self.next() : self.prev(); acc = 0; lock = now + 650; self.fadeHints(); }
+    }, { passive: false });
+    var tx, ty;
+    window.addEventListener('touchstart', function (e) { tx = e.touches[0].clientX; ty = e.touches[0].clientY; }, { passive: true });
+    window.addEventListener('touchend', function (e) {
+      var dx = tx - e.changedTouches[0].clientX, dy = ty - e.changedTouches[0].clientY;
+      var d = Math.abs(dx) > Math.abs(dy) ? dx : dy;
+      if (Math.abs(d) > 50) { d > 0 ? self.next() : self.prev(); }
+    });
+    window.addEventListener('hashchange', function () {
+      var h = parseInt(location.hash.slice(1), 10);
+      if (h >= 1 && h <= self.total && h - 1 !== self.current) self.goTo(h - 1);
+    });
+  }
+  goTo(i) {
+    i = Math.max(0, Math.min(i, this.total - 1));
+    if (i === this.current) return;
+    if (this.current >= 0) this.slides[this.current].classList.remove('active');
+    this.current = i;
+    this.slides[i].classList.add('active');
+    history.replaceState(null, '', '#' + (i + 1));
+    this.bar.style.width = ((i + 1) / this.total * 100) + '%';
+    this.counter.textContent = (i + 1) + ' / ' + this.total;
+  }
+  next() { this.goTo(this.current + 1); }
+  prev() { this.goTo(this.current - 1); }
+  fadeHints() { clearTimeout(this.hintTimer); this.hints.classList.add('faded'); }
+}
+new SlideEngine();
+</script>
+</body>
+</html>

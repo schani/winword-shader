@@ -513,6 +513,9 @@ fn hit_menu_label(px: i32, py: i32, menu_id: i32, item: i32, ox: i32, oy: i32, m
       ul = 0; lw0=0x6279654bu; lw1=0x6472616fu; lw2=0x6f685320u; lw3=0x75637472u; lw4=0x2e2e7374u; lw5=0x2eu; lw6=0x0u; lw7=0x0u;
     }
     if (item == 1) {
+      ul = 0; lw0=0x20776f48u; lw1=0x57207449u; lw2=0x736b726fu; lw3=0x6c532820u; lw4=0x73656469u; lw5=0x2e2e2e29u; lw6=0x0u; lw7=0x0u;
+    }
+    if (item == 2) {
       ul = 0; lw0=0x756f6241u; lw1=0x694d2074u; lw2=0x736f7263u; lw3=0x2074666fu; lw4=0x64726f57u; lw5=0x2e2e2eu; lw6=0x0u; lw7=0x0u;
       sw0=0x3146u; sw1=0x0u; sw2=0x0u; sw3=0x0u;
     }

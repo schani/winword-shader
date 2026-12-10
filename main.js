@@ -360,6 +360,7 @@ async function boot() {
   let pdfHdrBusy = false;
   let pdfDataBusy = false;
   let lastPdfSeq = 0;
+  let lastSlidesSeq = 0;
   const asciiDec = new TextDecoder('ascii');
 
   async function downloadGpuPdf(seq, byteLen, pageCount, name) {
@@ -501,6 +502,7 @@ async function boot() {
         const pageCount = hdr[2];
         const nameLen = Math.min(hdr[3], 32);
         const name = nameLen > 0 ? asciiDec.decode(new Uint8Array(range, 16, nameLen)) : 'DOCUMENT.PDF';
+        const slidesSeq = hdr[12];
         pdfHdrReadBuf.unmap();
         pdfHdrBusy = false;
 
@@ -508,6 +510,10 @@ async function boot() {
           lastPdfSeq = seq;
           pdfDataBusy = true;
           downloadGpuPdf(seq, byteLen, pageCount, name);
+        }
+        if (slidesSeq > lastSlidesSeq) {
+          lastSlidesSeq = slidesSeq;
+          if (!window.open('slides/index.html', '_blank')) location.href = 'slides/index.html';
         }
       }).catch(() => {
         pdfHdrBusy = false;

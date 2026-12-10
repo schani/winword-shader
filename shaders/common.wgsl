@@ -500,6 +500,11 @@ struct AppState {
   print_to_page: u32,
   print_draft: u32,
 
+  slides_req_seq: u32,
+  _pad_slides0: u32,
+  _pad_slides1: u32,
+  _pad_slides2: u32,
+
   save_name: array<u32, 32>,
   find_text: array<u32, 64>,
   replace_text: array<u32, 64>,
@@ -849,7 +854,7 @@ fn menu_dropdown_count(menu_id: i32, open_win_count: i32) -> i32 {
     case 5: { return 4; }  // Utilities: Word Count..., Summary Info..., Show All (*), Reset Sample Docs
     case 6: { return 2; }  // Macro: Insert Lorem Paragraph, Clear Formatting
     case 7: { return 4 + max(open_win_count, 0); } // Window: New Window, Arrange All, Cascade, -, 1..4 open docs
-    case 8: { return 2; }  // Help: Keyboard Shortcuts (README), About Microsoft Word...
+    case 8: { return 3; }  // Help: Keyboard Shortcuts (README), How It Works (Slides)..., About Microsoft Word...
     case 10: { return 3; } // App System menu: Restore, Minimize, Close
     case 11: { return 6; } // Doc System menu: Restore, Move, Size, Minimize, Maximize, Close
     case 12: { return 2; } // Dialog System menu: Move, Close

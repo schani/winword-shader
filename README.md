@@ -2,6 +2,8 @@
 
 **Microsoft Word for Windows 1.0** (codename *Opus*, November 1989) running **entirely inside WebGPU WGSL shaders** — editor, multi-window MDI desktop, Windows 3.0 96-DPI bitmap fonts, word wrap, justification, pagination, UI chrome, cursors, hover tooltips, and even **PDF 1.4 binary generation**.
 
+**[Run it in your browser](https://schani.github.io/winword-shader/)** · **[Slides: how it works](https://schani.github.io/winword-shader/slides/)** (also under `Help → How It Works`)
+
 ![Microsoft Word for Windows 1.0 running in WebGPU WGSL shaders](assets/winword-desktop.png)
 
 ## Quick Start
@@ -12,7 +14,7 @@ Requires a WebGPU-capable browser (Chrome, Edge, or Safari) on `localhost`:
 node serve.mjs
 ```
 
-Open **http://127.0.0.1:8080**.
+Open **http://127.0.0.1:8080**. The slides are at **http://127.0.0.1:8080/slides/index.html**; their pixel fonts are generated from the font ROM by `slides/build_fonts.py`.
 
 ## Highlights
 
