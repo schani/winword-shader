@@ -47,17 +47,3 @@ Download the actual 6.7 KB PDF 1.4 binary produced directly by [`shaders/pdf_exp
 | **4** | [`shaders/render.wgsl`](shaders/render.wgsl) | Fullscreen triangle fragment rasterizer for the entire Windows 3.0 desktop, Ribbon, 2-row Ruler, tooltips, MDI windows, dialogs, and GPU mouse cursors. |
 
 Shared structs and constants live in [`shaders/common.wgsl`](shaders/common.wgsl) and bitmap glyph sampling in [`shaders/fonts.wgsl`](shaders/fonts.wgsl).
-
-## Honest Host Boundary
-
-[`main.js`](main.js), [`index.html`](index.html), and [`serve.mjs`](serve.mjs) are strictly WebGPU plumbing and raw I/O transport:
-
-- Initializes WebGPU, compiles the WGSL pipelines, allocates GPU storage buffers, and dispatches each pass.
-- Packs raw browser pointer, keyboard, wheel (`deltaMode`), focus, and clock inputs into a fixed `InputFrame` uniform buffer (`cursor: none` on `<canvas>` so the GPU draws all Windows 3.0 cursors).
-- When `pdf_buf` publishes a completed print job, reads back the raw GPU bytes via DMA and passes them untouched into `new Blob([bytes], { type: 'application/pdf' })` to trigger a file download — **zero PDF formatting, layout, font logic, editor state, or UI widgets run on the CPU**.
-
-## Keyboard Shortcuts
-
-- **Files & Windows**: `Ctrl+N` New · `Ctrl+O` Open · `Ctrl+S` Save · `Ctrl+P` Print to PDF · `Ctrl+F6` Next Window · `Ctrl+F4` Close Window
-- **Editing**: `Ctrl+Z` / `Alt+Backspace` Undo · `Ctrl+Y` Redo · `Ctrl+X/C/V` Cut/Copy/Paste · `Ctrl+A` Select All · `Ctrl+Enter` Page Break · `Ctrl+F` Search · `Ctrl+H` Replace
-- **Formatting**: `Ctrl+B` Bold · `Ctrl+I` Italic · `Ctrl+U` Underline · `Ctrl+D` Double Underline · `Ctrl+K` Small Caps · `Ctrl+L/E/R/J` Alignment · `Ctrl+1/5/2` Line Spacing · `F1` About
