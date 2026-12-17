@@ -8,7 +8,7 @@
 @group(0) @binding(0) var<storage, read> state: AppState;
 @group(0) @binding(1) var<storage, read_write> font_buf: array<u32, 380000>;
 
-const WFONT_BITS_0: array<u32, 16000> = array<u32, 16000>(
+const WFONT_BITS_0_LO: array<u32, 8000> = array<u32, 8000>(
   0x7f6db492u, 0x52fd24bfu, 0x92423ab4u, 0xe18a5ab8u, 0x8c249124u, 0x4a0d3052u, 0x24912430u, 0xe0905033u, 0xb0a4918cu, 0x4bdbc492u,
   0x22222108u, 0x61084444u, 0x44920957u, 0x54820408u, 0xfe20408du, 0xbc488911u, 0x221d18c6u, 0x318c5cb2u, 0x4925dd10u, 0x8442227eu,
   0xe8844608u, 0x43e08628u, 0xa4a2fc20u, 0x8e460821u, 0x08b83222u, 0xd98c62efu, 0xc4421108u, 0x443a3151u, 0x1518b9d1u, 0x8c62f113u,
@@ -809,6 +809,9 @@ const WFONT_BITS_0: array<u32, 16000> = array<u32, 16000>(
   0xe0000f80u, 0x003e0000u, 0xf80003e0u, 0x00078080u, 0x1e01007cu, 0x0601f038u, 0x07c1f01fu, 0xffe0003fu, 0x80f801e0u, 0x03c00f80u,
   0x1e003c00u, 0x7801e003u, 0xc007801fu, 0x003c0078u, 0x00f003c0u, 0x07800f00u, 0x3e007800u, 0xf001e007u, 0x800f001eu, 0x007c00feu,
   0x0199998cu, 0xccccccccu, 0xcc666660u, 0x1fc00f80u, 0x1e003c00u, 0xf801e003u, 0xc007801eu, 0x003c0078u, 0x01f003c0u, 0x07800f00u,
+);
+
+const WFONT_BITS_0_HI: array<u32, 8000> = array<u32, 8000>(
   0x3c007800u, 0xf003c007u, 0x800f003eu, 0x007800f0u, 0x03e00780u, 0x7f000100u, 0x07001f00u, 0x3e00ee03u, 0xde071c1cu, 0x1c3838e0u,
   0x3b803fffu, 0xffffffe3u, 0xc70c181eu, 0xf073e1c7u, 0xc70f1e1eu, 0x783cf0f9u, 0xc1e787cfu, 0x0f9e3e7cu, 0xbd7e7c78u, 0xf003803fu,
   0x003e0078u, 0x00f001e0u, 0x07800f00u, 0x1ef03ff0u, 0xf9f1e1e3u, 0xc3cf079eu, 0x0f3c3c78u, 0x79e0e3c3u, 0xc78f1e38u, 0x0fe000f8u,
@@ -1611,7 +1614,7 @@ const WFONT_BITS_0: array<u32, 16000> = array<u32, 16000>(
   0xff8fffc0u, 0x01fc007fu, 0xf00fff81u, 0xf03c3c01u, 0xc7800e70u, 0x00ee0000u, 0xe0001e00u, 0x01c0001cu, 0x0001c000u, 0x1c0001c0u
 );
 
-const WFONT_BITS_1: array<u32, 9863> = array<u32, 9863>(
+const WFONT_BITS_1_LO: array<u32, 8000> = array<u32, 8000>(
   0x001c001du, 0xe0038e00u, 0x38f00707u, 0x81e07ffcu, 0x03ff800fu, 0xe000ffe0u, 0x03fff01fu, 0xffe07007u, 0x81c00f07u, 0x001c1c00u,
   0x38e000e3u, 0x80038e00u, 0x0e380039u, 0xe000e700u, 0x039c001cu, 0x700071c0u, 0x01ce000eu, 0x380078e0u, 0x03c3801eu, 0x0ffff07fu,
   0xff81fff0u, 0x003fffc1u, 0xfffe1fffu, 0xf0e00007u, 0x00003800u, 0x01c0001cu, 0x0000e000u, 0x07fff83fu, 0xffc3fffcu, 0x1c0000e0u,
@@ -2412,6 +2415,9 @@ const WFONT_BITS_1: array<u32, 9863> = array<u32, 9863>(
   0x0f07c1f0u, 0x78000000u, 0x0000000fu, 0x0781c0e0u, 0x70180c02u, 0x00000180u, 0x03000600u, 0x0c001800u, 0x30006001u, 0xc0002000u,
   0x0c000100u, 0x00600008u, 0x00030000u, 0x4000187fu, 0xff800000u, 0x0000000fu, 0xfff0c000u, 0x0c0000c0u, 0x00080001u, 0x80001800u,
   0x01800018u, 0x00180018u, 0x00180018u, 0x00180018u, 0x00180018u, 0x0000f8c1u, 0x20680802u, 0x00802010u, 0x080c0603u, 0x00800000u,
+);
+
+const WFONT_BITS_1_HI: array<u32, 1863> = array<u32, 1863>(
   0x0003c1f0u, 0x78003c06u, 0x10404402u, 0x401400a0u, 0x0501f032u, 0x821420a1u, 0x05084862u, 0x41fa0010u, 0x00800400u, 0x2000c183u,
   0xf001fc00u, 0x01400048u, 0x00090002u, 0x20004400u, 0x10400208u, 0x00810020u, 0x20040401u, 0xff802008u, 0x08010100u, 0x20400408u,
   0x00820009u, 0xf81fc7ffu, 0x80202020u, 0x08100408u, 0x02040102u, 0x01020081u, 0x0080ff80u, 0x40202008u, 0x20041002u, 0x08010401u,
@@ -3998,11 +4004,13 @@ const ICON_DATA: array<u32, 128> = array<u32, 128>(
 fn init_fonts_load() {
   if (state.initialized != 0u) { return; }
   // Stage 1a: Copy packed const ROM into GPU storage buffer once on 1 thread (zero multi-thread stack spill!)
-  for (var i = 0u; i < 16000u; i++) {
-    font_buf[331776u + i] = WFONT_BITS_0[i];
+  for (var i = 0u; i < 8000u; i++) {
+    font_buf[331776u + i] = WFONT_BITS_0_LO[i];
+    font_buf[339776u + i] = WFONT_BITS_0_HI[i];
+    font_buf[347776u + i] = WFONT_BITS_1_LO[i];
   }
-  for (var i = 0u; i < 9863u; i++) {
-    font_buf[347776u + i] = WFONT_BITS_1[i];
+  for (var i = 0u; i < 1863u; i++) {
+    font_buf[355776u + i] = WFONT_BITS_1_HI[i];
   }
   for (var i = 0u; i < 6840u; i++) {
     font_buf[357639u + i] = WFONT_OFF[i];

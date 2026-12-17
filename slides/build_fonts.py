@@ -17,7 +17,8 @@ def arr(name):
     assert len(vals) == int(m.group(1)), name
     return vals
 
-BITS = arr('WFONT_BITS_0') + arr('WFONT_BITS_1')
+BITS = (arr('WFONT_BITS_0_LO') + arr('WFONT_BITS_0_HI')
+        + arr('WFONT_BITS_1_LO') + arr('WFONT_BITS_1_HI'))
 OFF, META = arr('WFONT_OFF'), arr('WFONT_META')
 FAMILIES = ['Tms Rmn', 'Helv', 'Courier']
 SIZES = [10, 12, 14, 18, 24, 8]
